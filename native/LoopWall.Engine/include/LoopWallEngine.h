@@ -1,53 +1,100 @@
+
 #pragma once
 
+#include <stdint.h>
+
 #ifdef LOOPWALL_ENGINE_EXPORTS
-#define LOOPWALL_API __declspec(dllexport)
+    #define LOOPWALL_API __declspec(dllexport)
 #else
-#define LOOPWALL_API __declspec(dllimport)
+    #define LOOPWALL_API __declspec(dllimport)
 #endif
+
+#define LOOPWALL_CALL __cdecl
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-enum LoopWallState
-{
-    LoopWallState_Idle = 0,
-    LoopWallState_Opening = 1,
-    LoopWallState_Playing = 2,
-    LoopWallState_Paused = 3,
-    LoopWallState_Stopped = 4,
-    LoopWallState_Ended = 5,
-    LoopWallState_Error = 6
-};
+// Opaque native engine handle.
+typedef struct LoopWallEngineHandle LoopWallEngineHandle;
 
-enum LoopWallResult
-{
-    LoopWall_Ok = 0,
-    LoopWall_NotInitialized = 1,
-    LoopWall_InvalidArgument = 2,
-    LoopWall_NotReady = 3,
-    LoopWall_MediaFailed = 4,
-    LoopWall_Timeout = 5
-};
 
-LOOPWALL_API const wchar_t* LoopWallEngine_GetVersion();
-LOOPWALL_API int LoopWallEngine_Initialize();
-LOOPWALL_API void LoopWallEngine_Shutdown();
-LOOPWALL_API int LoopWallEngine_AttachWindow(void* hwnd);
-LOOPWALL_API int LoopWallEngine_Resize(int width, int height);
-LOOPWALL_API int LoopWallEngine_Open(const wchar_t* path);
-LOOPWALL_API int LoopWallEngine_Play();
-LOOPWALL_API int LoopWallEngine_Pause();
-LOOPWALL_API int LoopWallEngine_Stop();
-LOOPWALL_API int LoopWallEngine_SetLoop(int enabled);
-LOOPWALL_API int LoopWallEngine_SetVolume(float volume);
-LOOPWALL_API int LoopWallEngine_SetMute(int mute);
-LOOPWALL_API int LoopWallEngine_GetState();
-LOOPWALL_API long long LoopWallEngine_GetPositionMs();
-LOOPWALL_API long long LoopWallEngine_GetDurationMs();
-LOOPWALL_API int LoopWallEngine_HasVideo();
-LOOPWALL_API int LoopWallEngine_CopyLastError(wchar_t* buffer, int bufferChars);
+// Called whenever a video frame has been decoded.
+typedef void (LOOPWALL_CALL *LoopWallFrameCallback)(
+    const uint8_t* pixels,
+    uint32_t width,
+    uint32_t height,
+    uint32_t stride,
+    int64_t presentationTimeHns,
+    void* userData
+);
+
+
+// Called when the native engine encounters an error.
+typedef void (LOOPWALL_CALL *LoopWallErrorCallback)(
+    const wchar_t* message,
+    void* userData
+);
+
+
+// Returns the native engine version.
+LOOPWALL_API const wchar_t* LOOPWALL_CALL
+LoopWallEngine_GetVersion();
+
+
+// Creates a native engine instance.
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallEngine_Create(
+    LoopWallEngineHandle** engine
+);
+
+
+// Releases the engine and its resources.
+LOOPWALL_API void LOOPWALL_CALL
+LoopWallEngine_Destroy(
+    LoopWallEngineHandle* engine
+);
+
+
+// Opens a video file and starts its decoding worker.
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallEngine_Open(
+    LoopWallEngineHandle* engine,
+    const wchar_t* filePath,
+    LoopWallFrameCallback frameCallback,
+    LoopWallErrorCallback errorCallback,
+    void* userData
+);
+
+
+// Starts playback.
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallEngine_Play(
+    LoopWallEngineHandle* engine
+);
+
+
+// Pauses playback.
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallEngine_Pause(
+    LoopWallEngineHandle* engine
+);
+
+
+// Stops playback.
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallEngine_Stop(
+    LoopWallEngineHandle* engine
+);
+
+
+// Enables or disables continuous looping.
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallEngine_SetLooping(
+    LoopWallEngineHandle* engine,
+    int32_t enabled
+);
+
 
 #ifdef __cplusplus
 }

@@ -3,7 +3,6 @@ project(LoopWallEngine VERSION 0.2.0 LANGUAGES CXX)
 
 add_library(LoopWall.Engine SHARED
     src/Engine.cpp
-    src/PlaybackEngine.cpp
 )
 
 target_include_directories(LoopWall.Engine
@@ -36,8 +35,4 @@ target_link_libraries(LoopWall.Engine PRIVATE
 set_target_properties(LoopWall.Engine PROPERTIES
     PREFIX ""
     OUTPUT_NAME "LoopWall.Engine"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin"
-    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_CURRENT_SOURCE_DIR}/bin"
-    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_CURRENT_SOURCE_DIR}/bin"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin"
 )

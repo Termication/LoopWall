@@ -11,11 +11,12 @@
     <Platforms>AnyCPU;x64</Platforms>
     <Prefer32Bit>false</Prefer32Bit>
     <NativeEngineSourceDirectory>$(MSBuildProjectDirectory)\..\..\native\LoopWall.Engine</NativeEngineSourceDirectory>
-    <NativeEngineBuildDirectory>$(MSBuildProjectDirectory)\obj\native\cmake</NativeEngineBuildDirectory>
     <MinGwBinDirectory>C:\ProgramData\mingw64\mingw64\bin</MinGwBinDirectory>
     <MinGwMakeProgram>$(MinGwBinDirectory)\mingw32-make.exe</MinGwMakeProgram>
     <NativeCMakeGenerator Condition="'$(NativeCMakeGenerator)' == '' and Exists('$(MinGwMakeProgram)')">MinGW Makefiles</NativeCMakeGenerator>
     <NativeCMakeGenerator Condition="'$(NativeCMakeGenerator)' == ''">Visual Studio 17 2022</NativeCMakeGenerator>
+    <NativeEngineBuildDirectory>$(MSBuildProjectDirectory)\obj\native\cmake-vs</NativeEngineBuildDirectory>
+    <NativeEngineBuildDirectory Condition="'$(NativeCMakeGenerator)' == 'MinGW Makefiles'">$(MSBuildProjectDirectory)\obj\native\cmake-mingw</NativeEngineBuildDirectory>
     <NativeCMakeGeneratorArguments Condition="'$(NativeCMakeGenerator)' == 'MinGW Makefiles'">-DCMAKE_BUILD_TYPE=$(Configuration) -DCMAKE_CXX_COMPILER=&quot;$(MinGwBinDirectory)\g++.exe&quot; -DCMAKE_MAKE_PROGRAM=&quot;$(MinGwMakeProgram)&quot;</NativeCMakeGeneratorArguments>
     <NativeCMakeGeneratorArguments Condition="'$(NativeCMakeGenerator)' != 'MinGW Makefiles'">-A x64</NativeCMakeGeneratorArguments>
     <NativeEngineDll Condition="'$(NativeCMakeGenerator)' == 'MinGW Makefiles'">$(NativeEngineBuildDirectory)\LoopWall.Engine.dll</NativeEngineDll>

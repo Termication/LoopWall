@@ -32,7 +32,7 @@
             <Border Grid.Column="1" Background="#1C302A" CornerRadius="20" Padding="12,7" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse Width="7" Height="7" Fill="#55D69A" Margin="0,0,8,0"/>
-                    <TextBlock Text="Preview mode" Foreground="#A8E7C8" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="EngineModeText" Text="Preview mode" Foreground="#A8E7C8" FontSize="12" FontWeight="SemiBold"/>
                 </StackPanel>
             </Border>
         </Grid>
@@ -59,7 +59,7 @@
                             <TextBlock Text="Preview a video before making it your wallpaper."
                                        Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
                         </StackPanel>
-                        <TextBlock x:Name="PreviewStateText" Text="NO VIDEO" Foreground="#9AA7BA"
+                    <TextBlock x:Name="PreviewStateText" Text="NO VIDEO" Foreground="#9AA7BA"
                                    FontSize="10" FontWeight="Bold" DockPanel.Dock="Right" VerticalAlignment="Center"/>
                     </DockPanel>
 
@@ -100,10 +100,15 @@
                                     IsEnabled="False" Margin="0,0,8,0"/>
                             <Button Content="Stop" Click="StopButton_Click" IsEnabled="False" x:Name="StopButton" Margin="0,0,8,0"/>
                             <Button x:Name="NativeEngineTestButton" Content="Native engine test"
-                                    Click="NativeEngineTestButton_Click" IsEnabled="False"/>
+                                    Click="NativeEngineTestButton_Click" IsEnabled="False" Margin="0,0,8,0"/>
+                            <Button x:Name="ApplyWallpaperButton" Content="Apply wallpaper"
+                                    Click="ApplyWallpaperButton_Click" IsEnabled="False"
+                                    Background="{StaticResource AccentBrush}" Margin="0,0,8,0"/>
+                            <Button x:Name="StopWallpaperButton" Content="Stop wallpaper"
+                                    Click="StopWallpaperButton_Click" IsEnabled="False"/>
                         </StackPanel>
                     </Grid>
-                    <TextBlock Grid.Row="3" Text="The WPF preview stays separate from the Phase 2 native decoder test. Applying a live desktop wallpaper arrives in a later phase."
+                    <TextBlock Grid.Row="3" Text="Phase 3 attaches one borderless rendering surface per monitor behind the desktop icons."
                                Foreground="#E7BC72" FontSize="11" Margin="0,15,0,0" TextWrapping="Wrap"/>
                 </Grid>
             </Border>
@@ -174,7 +179,7 @@
 
         <!-- Footer -->
         <DockPanel Grid.Row="2" Margin="0,18,0,0">
-            <TextBlock Text="LOOPWALL  •  PHASE 2" Foreground="#65748A" FontSize="10"
+            <TextBlock Text="LOOPWALL  •  PHASE 3" Foreground="#65748A" FontSize="10"
                        FontWeight="Bold" VerticalAlignment="Center"/>
             <TextBlock x:Name="StatusText" Text="Ready" Foreground="{StaticResource MutedBrush}"
                        FontSize="11" DockPanel.Dock="Right" HorizontalAlignment="Right"/>

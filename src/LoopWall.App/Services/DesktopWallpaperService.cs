@@ -1,0 +1,408 @@
+using System.Buffers;
+using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using LoopWall.App.Interop;
+using LoopWall.App.Views;
+using Microsoft.Win32;
+
+namespace LoopWall.App.Services;
+
+/// <summary>
+/// Owns one native decoder and one desktop-attached rendering window per monitor.
+/// This is the Phase 3 bridge; it intentionally keeps the existing diagnostic
+/// preview and native decoder APIs separate.
+/// </summary>
+public sealed class DesktopWallpaperService : IDisposable
+{
+    private readonly Dispatcher _dispatcher;
+    private readonly object _frameLock = new();
+    private readonly List<WallpaperWindow> _windows = [];
+    private NativePlaybackEngine? _engine;
+    private PendingFrame? _pendingFrame;
+    private bool _renderScheduled;
+    private bool _disposed;
+    private bool _rebuilding;
+
+    public DesktopWallpaperService()
+    {
+        _dispatcher = Dispatcher.CurrentDispatcher;
+        SystemEvents.DisplaySettingsChanged += DisplaySettingsChanged;
+    }
+
+    public event EventHandler<DesktopWallpaperErrorEventArgs>? Error;
+
+    public bool IsRunning => _engine is not null;
+
+    public int MonitorCount => _windows.Count;
+
+    public void Apply(string filePath)
+    {
+        ThrowIfDisposed();
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+
+        if (!_dispatcher.CheckAccess())
+            throw new InvalidOperationException("Wallpaper changes must be made from the WPF UI thread.");
+
+        if (!File.Exists(filePath))
+            throw new FileNotFoundException("The selected wallpaper video no longer exists.", filePath);
+
+        Stop();
+
+        try
+        {
+            CreateWallpaperWindows();
+
+            var engine = new NativePlaybackEngine();
+            engine.FrameReady += Engine_FrameReady;
+            engine.Error += Engine_Error;
+            engine.SetLooping(true);
+            engine.Open(filePath);
+            engine.Play();
+            _engine = engine;
+        }
+        catch
+        {
+            Stop();
+            throw;
+        }
+    }
+
+    public void Stop()
+    {
+        if (_disposed)
+            return;
+
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.Invoke(Stop);
+            return;
+        }
+
+        var engine = _engine;
+        _engine = null;
+        if (engine is not null)
+        {
+            engine.FrameReady -= Engine_FrameReady;
+            engine.Error -= Engine_Error;
+            engine.Dispose();
+        }
+
+        CloseWallpaperWindows();
+        ReleasePendingFrame();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
+        Stop();
+        _disposed = true;
+        GC.SuppressFinalize(this);
+    }
+
+    private void CreateWallpaperWindows()
+    {
+        var host = DesktopWindowHost.FindOrCreateWallpaperHost();
+        var screens = System.Windows.Forms.Screen.AllScreens;
+        if (screens.Length == 0)
+            throw new InvalidOperationException("Windows reported no display monitors.");
+
+        var created = new List<WallpaperWindow>(screens.Length);
+        try
+        {
+            foreach (var screen in screens)
+            {
+                var window = new WallpaperWindow(screen.Bounds);
+                window.Show();
+                DesktopWindowHost.AttachToDesktop(window, host, screen.Bounds);
+                created.Add(window);
+            }
+
+            _windows.AddRange(created);
+        }
+        catch
+        {
+            foreach (var window in created)
+                window.Close();
+            throw;
+        }
+    }
+
+    private void CloseWallpaperWindows()
+    {
+        foreach (var window in _windows.ToArray())
+        {
+            try
+            {
+                window.Close();
+            }
+            catch
+            {
+                // Closing the UI should not be blocked by an Explorer/window race.
+            }
+        }
+
+        _windows.Clear();
+    }
+
+    private void Engine_FrameReady(object? sender, NativeFrameEventArgs e)
+    {
+        try
+        {
+            var width = checked((int)e.Width);
+            var height = checked((int)e.Height);
+            var stride = checked((int)e.Stride);
+            var byteCount = checked(stride * height);
+            if (width <= 0 || height <= 0 || stride < width * 4 || byteCount <= 0)
+                return;
+
+            lock (_frameLock)
+            {
+                // Keep one pending frame at most. This prevents a slow WPF/UI
+                // thread from turning playback into an unbounded memory queue.
+                if (_disposed || _renderScheduled)
+                    return;
+
+                var buffer = ArrayPool<byte>.Shared.Rent(byteCount);
+                try
+                {
+                    Marshal.Copy(e.Pixels, buffer, 0, byteCount);
+                    _pendingFrame = new PendingFrame(buffer, byteCount, width, height, stride);
+                    _renderScheduled = true;
+                }
+                catch
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                    throw;
+                }
+            }
+
+            _dispatcher.BeginInvoke(RenderPendingFrame, DispatcherPriority.Render);
+        }
+        catch
+        {
+            ReleasePendingFrame();
+        }
+    }
+
+    private void RenderPendingFrame()
+    {
+        PendingFrame? frame;
+        lock (_frameLock)
+        {
+            frame = _pendingFrame;
+            _pendingFrame = null;
+            _renderScheduled = false;
+        }
+
+        if (frame is null)
+            return;
+
+        try
+        {
+            foreach (var window in _windows)
+                window.UpdateFrame(frame.Buffer, frame.ByteCount, frame.Width, frame.Height, frame.Stride);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(frame.Buffer);
+        }
+    }
+
+    private void Engine_Error(object? sender, NativeEngineErrorEventArgs e)
+    {
+        _dispatcher.BeginInvoke(() => Error?.Invoke(this, new DesktopWallpaperErrorEventArgs(e.Message)));
+    }
+
+    private void DisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+            return;
+
+        _dispatcher.BeginInvoke(RebuildForDisplayChange, DispatcherPriority.Normal);
+    }
+
+    private void RebuildForDisplayChange()
+    {
+        if (_rebuilding || _engine is null || _disposed)
+            return;
+
+        _rebuilding = true;
+        try
+        {
+            CloseWallpaperWindows();
+            CreateWallpaperWindows();
+        }
+        catch (Exception ex)
+        {
+            Error?.Invoke(this, new DesktopWallpaperErrorEventArgs($"Could not reattach wallpaper windows after the display layout changed: {ex.Message}"));
+        }
+        finally
+        {
+            _rebuilding = false;
+        }
+    }
+
+    private void ReleasePendingFrame()
+    {
+        PendingFrame? frame;
+        lock (_frameLock)
+        {
+            frame = _pendingFrame;
+            _pendingFrame = null;
+            _renderScheduled = false;
+        }
+
+        if (frame is not null)
+            ArrayPool<byte>.Shared.Return(frame.Buffer);
+    }
+
+    private void ThrowIfDisposed()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+    }
+
+    private sealed record PendingFrame(byte[] Buffer, int ByteCount, int Width, int Height, int Stride);
+}
+
+public sealed class DesktopWallpaperErrorEventArgs(string message) : EventArgs
+{
+    public string Message { get; } = message;
+}
+
+internal static class DesktopWindowHost
+{
+    private const uint ProgmanMessage = 0x052C;
+    private const uint SmtoNormal = 0x0000;
+    private const int GwlStyle = -16;
+    private const int GwlExStyle = -20;
+    private const long WsChild = 0x40000000L;
+    private const long WsVisible = 0x10000000L;
+    private const long WsCaption = 0x00C00000L;
+    private const long WsThickFrame = 0x00040000L;
+    private const long WsMinimizeBox = 0x00020000L;
+    private const long WsMaximizeBox = 0x00010000L;
+    private const long WsSysMenu = 0x00080000L;
+    private const long WsPopup = unchecked((long)0x80000000);
+    private const long WsExAppWindow = 0x00040000L;
+    private const long WsExNoActivate = 0x08000000L;
+    private const long WsExToolWindow = 0x00000080L;
+    private static readonly IntPtr HwndBottom = new(1);
+    private const uint SwpNoActivate = 0x0010;
+    private const uint SwpNoOwnerZOrder = 0x0200;
+    private const uint SwpShowWindow = 0x0040;
+
+    public static IntPtr FindOrCreateWallpaperHost()
+    {
+        var progman = FindWindow("Progman", null);
+        if (progman == IntPtr.Zero)
+            throw new InvalidOperationException("Could not find the Windows desktop host (Progman).");
+
+        SendMessageTimeout(progman, ProgmanMessage, IntPtr.Zero, IntPtr.Zero, SmtoNormal, 1000, out _);
+
+        var worker = IntPtr.Zero;
+        EnumWindows((topLevel, _) =>
+        {
+            var shellView = FindWindowEx(topLevel, IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (shellView == IntPtr.Zero)
+                return true;
+
+            worker = FindWindowEx(IntPtr.Zero, topLevel, "WorkerW", null);
+            return false;
+        }, IntPtr.Zero);
+
+        if (worker != IntPtr.Zero)
+            return worker;
+
+        var fallback = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+        return fallback != IntPtr.Zero ? fallback : progman;
+    }
+
+    public static void AttachToDesktop(WallpaperWindow window, IntPtr host, Rectangle bounds)
+    {
+        var hwnd = new WindowInteropHelper(window).EnsureHandle();
+        var style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
+        style &= ~(WsCaption | WsThickFrame | WsMinimizeBox | WsMaximizeBox | WsSysMenu | WsPopup);
+        style |= WsChild | WsVisible;
+        SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(style));
+
+        var exStyle = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
+        exStyle &= ~WsExAppWindow;
+        exStyle |= WsExToolWindow | WsExNoActivate;
+        SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(exStyle));
+
+        SetParent(hwnd, host);
+        if (GetParent(hwnd) != host)
+            throw new InvalidOperationException("Could not attach the wallpaper window to the desktop host.");
+
+        var parentRect = new RECT();
+        var hasParentRect = GetWindowRect(host, ref parentRect);
+        var left = hasParentRect ? bounds.Left - parentRect.Left : bounds.Left;
+        var top = hasParentRect ? bounds.Top - parentRect.Top : bounds.Top;
+
+        if (!SetWindowPos(hwnd, HwndBottom, left, top, bounds.Width, bounds.Height,
+                SwpNoActivate | SwpNoOwnerZOrder | SwpShowWindow))
+            throw new InvalidOperationException("Could not position the wallpaper window on the selected monitor.");
+    }
+
+    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr FindWindow(string? className, string? windowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr FindWindowEx(IntPtr parentHandle, IntPtr childAfter, string? className, string? windowTitle);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SendMessageTimeout(
+        IntPtr windowHandle,
+        uint message,
+        IntPtr wParam,
+        IntPtr lParam,
+        uint flags,
+        uint timeout,
+        out IntPtr result);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetParent(IntPtr childHandle, IntPtr newParentHandle);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr GetParent(IntPtr childHandle);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr GetWindowLongPtr(IntPtr windowHandle, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetWindowLongPtr(IntPtr windowHandle, int index, IntPtr newStyle);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(
+        IntPtr windowHandle,
+        IntPtr insertAfter,
+        int x,
+        int y,
+        int width,
+        int height,
+        uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetWindowRect(IntPtr windowHandle, ref RECT rectangle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+}

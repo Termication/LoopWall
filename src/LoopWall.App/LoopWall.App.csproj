@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LoopWall.App</RootNamespace>
@@ -30,5 +31,15 @@
     <Error Condition="!Exists('$(NativeEngineDll)')"
            Text="The native build completed without producing $(NativeEngineDll)." />
     <Copy SourceFiles="$(NativeEngineDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <ItemGroup Condition="'$(NativeCMakeGenerator)' == 'MinGW Makefiles'">
+    <NativeRuntimeDll Include="$(MinGwBinDirectory)\libstdc++-6.dll" Condition="Exists('$(MinGwBinDirectory)\libstdc++-6.dll')" />
+    <NativeRuntimeDll Include="$(MinGwBinDirectory)\libwinpthread-1.dll" Condition="Exists('$(MinGwBinDirectory)\libwinpthread-1.dll')" />
+  </ItemGroup>
+
+  <Target Name="CopyNativeRuntimeDependencies" AfterTargets="BuildNativeEngine"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipNativeEngineBuild)' != 'true'">
+    <Copy SourceFiles="@(NativeRuntimeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

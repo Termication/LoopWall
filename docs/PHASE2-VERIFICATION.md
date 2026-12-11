@@ -15,17 +15,23 @@ The existing WPF `MediaElement` preview is intentionally independent. A successf
 
 ## Prerequisites
 
-Install Visual Studio 2022 (or Build Tools) with:
+Install either Visual Studio 2022 (or Build Tools) with:
 
 - Desktop development with C++
 - MSVC v143 x64/x86 build tools
 - Windows 10 or Windows 11 SDK
 - .NET desktop development
 
-Also install CMake 3.24 or later and a .NET 10 SDK. Windows N editions need the Media Feature Pack for Media Foundation. In a Developer PowerShell, this command should find the native compiler:
+or an x64 MinGW-w64 toolchain with Media Foundation headers/import libraries. Also install CMake 3.24 or later and a .NET 10 SDK. Windows N editions need the Media Feature Pack for Media Foundation. For MSVC, a Developer PowerShell should find the native compiler:
 
 ```powershell
 where cl
+```
+
+For MinGW, use:
+
+```powershell
+where g++
 ```
 
 ## Build the integrated x64 application
@@ -37,7 +43,7 @@ dotnet restore .\src\LoopWall.App\LoopWall.App.csproj
 dotnet build .\src\LoopWall.App\LoopWall.App.csproj -c Release -p:Platform=x64
 ```
 
-The project invokes CMake with the Visual Studio 2022 x64 generator and copies the resulting DLL to:
+The project invokes CMake with the available x64 generator (MinGW when installed, otherwise Visual Studio 2022) and copies the resulting DLL to:
 
 ```text
 src\LoopWall.App\bin\x64\Release\net10.0-windows\LoopWall.Engine.dll
@@ -47,12 +53,15 @@ Confirm the file exists before starting the application:
 
 ```powershell
 Test-Path .\src\LoopWall.App\bin\x64\Release\net10.0-windows\LoopWall.Engine.dll
+Test-Path .\src\LoopWall.App\bin\x64\Release\net10.0-windows\libstdc++-6.dll
+Test-Path .\src\LoopWall.App\bin\x64\Release\net10.0-windows\libwinpthread-1.dll
 ```
 
-If you change CMake generators or repair the C++ workload, remove only this generated build folder, then rebuild:
+If you change CMake generators or repair the C++ workload, remove only the relevant generated build folder, then rebuild:
 
 ```powershell
-Remove-Item .\src\LoopWall.App\obj\native\cmake -Recurse
+Remove-Item .\src\LoopWall.App\obj\native\cmake-mingw -Recurse
+# Use cmake-vs instead when the Visual Studio generator was selected.
 ```
 
 Do not remove project source folders or copy an x86 DLL into the x64 output directory.
@@ -86,7 +95,7 @@ For first-time validation, use an MP4/H.264 file. Media Foundation availability 
 
 | Symptom | Likely cause and next check |
 | --- | --- |
-| CMake cannot find “Visual Studio 17 2022” | Install/repair the C++ workload and MSVC v143 tools, then use a Developer PowerShell. |
+| CMake cannot find “Visual Studio 17 2022” | The project falls back to MinGW when `C:\ProgramData\mingw64\mingw64\bin\mingw32-make.exe` exists. Otherwise install/repair the C++ workload and MSVC v143 tools, then use a Developer PowerShell. |
 | `DllNotFoundException` | Run the normal integrated x64 build and confirm `LoopWall.Engine.dll` is beside `LoopWall.dll`. |
 | `BadImageFormatException` | Managed app and native DLL use different architectures. Rebuild both as x64. |
 | Native window reports a Media Foundation error | Try a local MP4/H.264 file, then check Media Feature Pack/codecs and the file path. |

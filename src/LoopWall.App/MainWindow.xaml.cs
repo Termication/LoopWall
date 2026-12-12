@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<WallpaperVideo> _videos = [];
     private readonly SettingsService _settingsService = new();
     private readonly VideoLibraryService _libraryService = new();
+    private readonly DesktopWallpaperService _wallpaperService = new();
     private AppSettings _settings = new();
     private bool _isPlaying;
 
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
         VideoList.ItemsSource = _videos;
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
+        _wallpaperService.Error += WallpaperService_Error;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -57,11 +59,12 @@ public partial class MainWindow : Window
 
         VideoPreview.Stop();
         VideoPreview.Source = null;
+        _wallpaperService.Dispose();
     }
 
     private async void ImportVideosButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Import videos into LoopWall",
             Filter = "Video files|*.mp4;*.wmv;*.avi;*.mov;*.mkv;*.webm;*.mpeg;*.mpg|All files|*.*",
@@ -106,6 +109,8 @@ public partial class MainWindow : Window
             PlayPauseButton.IsEnabled = false;
             StopButton.IsEnabled = false;
             NativeEngineTestButton.IsEnabled = File.Exists(selected.FullPath);
+            ApplyWallpaperButton.IsEnabled = File.Exists(selected.FullPath);
+            StopWallpaperButton.IsEnabled = _wallpaperService.IsRunning;
             _isPlaying = false;
             PlayPauseButton.Content = "Play";
             StatusText.Text = "Opening video preview...";
@@ -200,10 +205,54 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this,
+            System.Windows.MessageBox.Show(this,
                 $"Could not open the native engine test window: {ex.Message}",
-                "LoopWall native engine", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "LoopWall native engine", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }
+    }
+
+    private void ApplyWallpaperButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (VideoList.SelectedItem is not WallpaperVideo selected)
+            return;
+
+        try
+        {
+            _wallpaperService.Apply(selected.FullPath);
+            EngineModeText.Text = $"Wallpaper active ({_wallpaperService.MonitorCount} monitor{(_wallpaperService.MonitorCount == 1 ? "" : "s")})";
+            StopWallpaperButton.IsEnabled = true;
+            ApplyWallpaperButton.IsEnabled = true;
+            StatusText.Text = "Wallpaper attached behind desktop icons";
+        }
+        catch (Exception ex)
+        {
+            EngineModeText.Text = "Wallpaper unavailable";
+            StopWallpaperButton.IsEnabled = false;
+            StatusText.Text = "Wallpaper could not be applied";
+            System.Windows.MessageBox.Show(this,
+                $"Could not apply the wallpaper: {ex.Message}",
+                "LoopWall desktop wallpaper", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+    }
+
+    private void StopWallpaperButton_Click(object sender, RoutedEventArgs e)
+    {
+        _wallpaperService.Stop();
+        EngineModeText.Text = "Preview mode";
+        StopWallpaperButton.IsEnabled = false;
+        StatusText.Text = "Desktop wallpaper stopped";
+    }
+
+    private void WallpaperService_Error(object? sender, DesktopWallpaperErrorEventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => WallpaperService_Error(sender, e));
+            return;
+        }
+
+        EngineModeText.Text = "Wallpaper engine error";
+        StatusText.Text = e.Message;
     }
 
     private void UpdateLibraryCount()
@@ -219,8 +268,8 @@ public partial class MainWindow : Window
         PreviewStateText.Text = "UNAVAILABLE";
         EmptyPreview.Visibility = Visibility.Visible;
         StatusText.Text = "Video preview failed";
-        MessageBox.Show(this,
+        System.Windows.MessageBox.Show(this,
             $"{message}\n\nSome formats or codecs may not be supported by the Windows preview player. We will improve format support in the native playback engine.",
-            "LoopWall video preview", MessageBoxButton.OK, MessageBoxImage.Warning);
+            "LoopWall video preview", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
     }
 }

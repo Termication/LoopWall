@@ -4,7 +4,7 @@ LoopWall is a Windows animated-wallpaper application. The project uses a WPF fro
 
 ----------------------
 
-## Current status — Phase 2 native playback diagnostic
+## Current status — Phase 3 desktop integration
 
 Included:
 - WPF desktop application shell
@@ -19,23 +19,23 @@ Included:
 - A separate native-engine test window with play, pause, stop and looping controls
 - Bounded preview buffering: the WPF test surface retains at most one pending frame and drops later frames while it is busy
 - CMake builds and copies `LoopWall.Engine.dll` beside the managed application during a normal x64 build
+- Apply/Stop wallpaper controls in the main window
+- One borderless desktop-attached rendering window per detected monitor
+- Display-layout change handling that rebuilds the attached monitor windows
 
 Not included yet:
-- Applying video behind desktop icons
 - Direct3D rendering
-- Multi-monitor wallpaper placement
 - Fullscreen-game detection / automatic pause
 
-The original WPF `MediaElement` preview remains unchanged and separate from the native diagnostic preview. The native window is not a wallpaper renderer and does not use Direct3D yet.
+The original WPF `MediaElement` preview remains unchanged and separate from the native diagnostic preview. Phase 3 now attaches the native decoded frames behind desktop icons, but it still uses WPF `WriteableBitmap` surfaces and CPU frame copies; Direct3D rendering and deeper power/performance policies remain later phases.
 
-The native engine requests Media Foundation video processing and hardware transforms where Windows can use them, then requests `RGB32` frames for the WPF diagnostic surface. That request is only a preference: this project does not detect or prove NVIDIA, AMD or Intel hardware decoding. Windows selects the actual source handler and decoder. See [Phase 2 verification](docs/PHASE2-VERIFICATION.md) for supported test expectations and manual checks.
+The native engine requests Media Foundation video processing and hardware transforms where Windows can use them, then requests `RGB32` frames for the WPF diagnostic and wallpaper surfaces. That request is only a preference: this project does not detect or prove NVIDIA, AMD or Intel hardware decoding. Windows selects the actual source handler and decoder. See [Phase 2 verification](docs/PHASE2-VERIFICATION.md) and [Phase 3 verification](docs/PHASE3-VERIFICATION.md) for supported test expectations and manual checks.
 
 ## Requirements
 
 - Windows 10 or Windows 11
 - .NET 10 SDK
-- Visual Studio 2022 with the **.NET desktop development** workload
-- Visual Studio 2022 or Build Tools with **Desktop development with C++**, MSVC v143 x64 tools, and a Windows 10/11 SDK
+- Visual Studio 2022 with the **.NET desktop development** workload, plus **Desktop development with C++**, MSVC v143 x64 tools, and a Windows 10/11 SDK; **or** an x64 MinGW-w64 toolchain with Media Foundation headers/import libraries
 - CMake 3.24+
 - Windows 10 or 11 with Media Foundation available. Windows N editions need the Media Feature Pack.
 
@@ -51,18 +51,28 @@ dotnet build .\src\LoopWall.App\LoopWall.App.csproj -c Release -p:Platform=x64
 dotnet run --project .\src\LoopWall.App\LoopWall.App.csproj -c Release -p:Platform=x64
 ```
 
-The managed build configures CMake under `src\LoopWall.App\obj\native\cmake`, builds `LoopWall.Engine` with the Visual Studio 2022 x64 generator, and copies `LoopWall.Engine.dll` into the managed output folder. Do not copy a 32-bit DLL beside the x64 application.
+The managed build configures CMake under a generator-specific directory below `src\LoopWall.App\obj\native`. If `C:\ProgramData\mingw64\mingw64\bin\mingw32-make.exe` is present, it uses the available MinGW x64 generator; otherwise it uses the Visual Studio 2022 x64 generator. It copies `LoopWall.Engine.dll` into the managed output folder and, for MinGW builds, bundles the required C++ runtime DLLs beside it. Do not copy a 32-bit DLL beside the x64 application.
 
 ## Build the native C++ engine directly
 
-From the repository root:
+From the repository root, the Visual Studio generator is:
 
 ```powershell
 cmake -S .\native\LoopWall.Engine -B .\native\LoopWall.Engine\build -G "Visual Studio 17 2022" -A x64
 cmake --build .\native\LoopWall.Engine\build --config Release --target LoopWall.Engine
 ```
 
-The DLL is generated at `native\LoopWall.Engine\build\Release\LoopWall.Engine.dll` for the Visual Studio generator. The direct build is useful for troubleshooting; the regular .NET build still performs its own CMake build and copies the correct DLL automatically.
+The DLL is generated at `native\LoopWall.Engine\build\Release\LoopWall.Engine.dll` for the Visual Studio generator. On this machine, where Visual Studio is not installed, the equivalent available MinGW build is:
+
+```powershell
+cmake -S .\native\LoopWall.Engine -B .\native\LoopWall.Engine\build-mingw -G "MinGW Makefiles" `
+  -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_CXX_COMPILER="C:\ProgramData\mingw64\mingw64\bin\g++.exe" `
+  -DCMAKE_MAKE_PROGRAM="C:\ProgramData\mingw64\mingw64\bin\mingw32-make.exe"
+cmake --build .\native\LoopWall.Engine\build-mingw --target LoopWall.Engine
+```
+
+The direct build is useful for troubleshooting; the regular .NET build performs the same generator selection and copies the correct DLL and MinGW runtime dependencies automatically.
 
 ## Project layout
 
@@ -82,10 +92,12 @@ LoopWall/
 │       │   └── WallpaperVideo.cs
 │       ├── Services/
 │       │   ├── SettingsService.cs
-│       │   └── VideoLibraryService.cs
+│       │   ├── VideoLibraryService.cs
+│       │   └── DesktopWallpaperService.cs
 │       └── Views/
 │           ├── NativeEngineTestWindow.xaml
-│           └── NativeEngineTestWindow.xaml.cs
+│           ├── NativeEngineTestWindow.xaml.cs
+│           └── WallpaperWindow.cs
 ├── native/
 │   └── LoopWall.Engine/
 │       ├── CMakeLists.txt
@@ -94,7 +106,8 @@ LoopWall/
 │       └── src/
 │           └── Engine.cpp
 └── docs/
-    └── PHASE2-VERIFICATION.md
+    ├── PHASE2-VERIFICATION.md
+    └── PHASE3-VERIFICATION.md
 ```
 
 ## Settings and library
@@ -111,6 +124,6 @@ The app stores file paths, not copies of the video files. If a video is moved or
 
 1. Phase 1: WPF application foundation and local preview.
 2. Phase 2: Native Media Foundation playback engine and diagnostic preview.
-3. Phase 3: Windows desktop attachment and multi-monitor support.
+3. Phase 3: Windows desktop attachment and multi-monitor support — current.
 4. Phase 4: Direct3D 11 rendering, hardware decode and resource policies.
 5. Phase 5: Startup, power management and fullscreen-aware pause.

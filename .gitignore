@@ -2,6 +2,7 @@
 **/bin/
 **/obj/
 **/build/
+**/build-*/
 *.user
 *.suo
 *.dll

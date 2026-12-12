@@ -134,8 +134,8 @@ public partial class NativeEngineTestWindow : Window
             _bitmap.WritePixels(
                 new Int32Rect(0, 0, pending.Width, pending.Height),
                 pending.Buffer,
-                pending.ByteCount,
                 pending.Stride,
+                0,
                 0);
 
             WaitingPanel.Visibility = Visibility.Collapsed;

@@ -19,11 +19,12 @@ endif()
 
 if(MINGW)
     target_compile_options(LoopWall.Engine PRIVATE -Wall -Wextra)
-    target_link_options(LoopWall.Engine PRIVATE -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic)
+    target_link_options(LoopWall.Engine PRIVATE -static -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic)
 endif()
 
 target_link_libraries(LoopWall.Engine PRIVATE
     mfplat
+    mfreadwrite
     mf
     mfuuid
     evr

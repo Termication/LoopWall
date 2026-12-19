@@ -209,6 +209,12 @@ public sealed class DesktopWallpaperService : IDisposable
             foreach (var window in _windows)
                 window.UpdateFrame(frame.Buffer, frame.ByteCount, frame.Width, frame.Height, frame.Stride);
         }
+        catch (Exception ex)
+        {
+            // A bad surface or shell/window race must not terminate the WPF UI
+            // dispatcher. Surface the failure and let the user reapply later.
+            Error?.Invoke(this, new DesktopWallpaperErrorEventArgs($"Could not render a wallpaper frame: {ex.Message}"));
+        }
         finally
         {
             ArrayPool<byte>.Shared.Return(frame.Buffer);

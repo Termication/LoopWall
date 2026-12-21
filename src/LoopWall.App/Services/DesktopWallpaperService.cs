@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -22,10 +21,12 @@ public sealed class DesktopWallpaperService : IDisposable
     private readonly object _frameLock = new();
     private readonly List<WallpaperWindow> _windows = [];
     private NativePlaybackEngine? _engine;
-    private PendingFrame? _pendingFrame;
+    private FrameBufferScaler.ScaledFrame? _pendingFrame;
     private bool _renderScheduled;
     private bool _disposed;
     private bool _rebuilding;
+    private int _maxRenderWidth = 3840;
+    private int _maxRenderHeight = 2160;
 
     public DesktopWallpaperService()
     {
@@ -113,6 +114,9 @@ public sealed class DesktopWallpaperService : IDisposable
         if (screens.Length == 0)
             throw new InvalidOperationException("Windows reported no display monitors.");
 
+        _maxRenderWidth = screens.Max(static screen => screen.Bounds.Width);
+        _maxRenderHeight = screens.Max(static screen => screen.Bounds.Height);
+
         var created = new List<WallpaperWindow>(screens.Length);
         try
         {
@@ -158,8 +162,7 @@ public sealed class DesktopWallpaperService : IDisposable
             var width = checked((int)e.Width);
             var height = checked((int)e.Height);
             var stride = checked((int)e.Stride);
-            var byteCount = checked(stride * height);
-            if (width <= 0 || height <= 0 || stride < width * 4 || byteCount <= 0)
+            if (width <= 0 || height <= 0 || stride <= 0 || (long)stride < (long)width * 4)
                 return;
 
             lock (_frameLock)
@@ -168,19 +171,26 @@ public sealed class DesktopWallpaperService : IDisposable
                 // thread from turning playback into an unbounded memory queue.
                 if (_disposed || _renderScheduled)
                     return;
+            }
 
-                var buffer = ArrayPool<byte>.Shared.Rent(byteCount);
-                try
+            var scaledFrame = FrameBufferScaler.Copy(
+                e.Pixels,
+                width,
+                height,
+                stride,
+                _maxRenderWidth,
+                _maxRenderHeight);
+
+            lock (_frameLock)
+            {
+                if (_disposed || _renderScheduled)
                 {
-                    Marshal.Copy(e.Pixels, buffer, 0, byteCount);
-                    _pendingFrame = new PendingFrame(buffer, byteCount, width, height, stride);
-                    _renderScheduled = true;
+                    FrameBufferScaler.Return(scaledFrame);
+                    return;
                 }
-                catch
-                {
-                    ArrayPool<byte>.Shared.Return(buffer);
-                    throw;
-                }
+
+                _pendingFrame = scaledFrame;
+                _renderScheduled = true;
             }
 
             _dispatcher.BeginInvoke(RenderPendingFrame, DispatcherPriority.Render);
@@ -193,7 +203,7 @@ public sealed class DesktopWallpaperService : IDisposable
 
     private void RenderPendingFrame()
     {
-        PendingFrame? frame;
+        FrameBufferScaler.ScaledFrame? frame;
         lock (_frameLock)
         {
             frame = _pendingFrame;
@@ -217,7 +227,7 @@ public sealed class DesktopWallpaperService : IDisposable
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(frame.Buffer);
+            FrameBufferScaler.Return(frame);
         }
     }
 
@@ -257,7 +267,7 @@ public sealed class DesktopWallpaperService : IDisposable
 
     private void ReleasePendingFrame()
     {
-        PendingFrame? frame;
+        FrameBufferScaler.ScaledFrame? frame;
         lock (_frameLock)
         {
             frame = _pendingFrame;
@@ -266,7 +276,7 @@ public sealed class DesktopWallpaperService : IDisposable
         }
 
         if (frame is not null)
-            ArrayPool<byte>.Shared.Return(frame.Buffer);
+            FrameBufferScaler.Return(frame);
     }
 
     private void ThrowIfDisposed()
@@ -274,7 +284,6 @@ public sealed class DesktopWallpaperService : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
     }
 
-    private sealed record PendingFrame(byte[] Buffer, int ByteCount, int Width, int Height, int Stride);
 }
 
 public sealed class DesktopWallpaperErrorEventArgs(string message) : EventArgs

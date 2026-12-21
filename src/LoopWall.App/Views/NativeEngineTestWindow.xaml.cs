@@ -1,11 +1,10 @@
-using System.Buffers;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using LoopWall.App.Interop;
 using LoopWall.App.Models;
+using LoopWall.App.Services;
 
 namespace LoopWall.App.Views;
 
@@ -18,7 +17,7 @@ public partial class NativeEngineTestWindow : Window
     private readonly WallpaperVideo _video;
     private readonly object _frameLock = new();
     private NativePlaybackEngine? _engine;
-    private PendingFrame? _pendingFrame;
+    private FrameBufferScaler.ScaledFrame? _pendingFrame;
     private WriteableBitmap? _bitmap;
     private DateTime _lastFrameDetailsUpdate;
     private bool _frameRenderScheduled;
@@ -64,34 +63,29 @@ public partial class NativeEngineTestWindow : Window
             var width = checked((int)e.Width);
             var height = checked((int)e.Height);
             var stride = checked((int)e.Stride);
-            var byteCount = checked(stride * height);
-
-            if (width <= 0 || height <= 0 || stride < width * 4 || byteCount <= 0)
+            if (width <= 0 || height <= 0 || stride <= 0 || (long)stride < (long)width * 4)
                 return;
 
-            var scheduleFrame = false;
             lock (_frameLock)
             {
                 if (_isClosing || _frameRenderScheduled)
                     return;
-
-                var buffer = ArrayPool<byte>.Shared.Rent(byteCount);
-                try
-                {
-                    Marshal.Copy(e.Pixels, buffer, 0, byteCount);
-                    _pendingFrame = new PendingFrame(buffer, byteCount, width, height, stride, e.PresentationTimeHns);
-                    _frameRenderScheduled = true;
-                    scheduleFrame = true;
-                }
-                catch
-                {
-                    ArrayPool<byte>.Shared.Return(buffer);
-                    throw;
-                }
             }
 
-            if (scheduleFrame)
-                Dispatcher.BeginInvoke(RenderPendingFrame, DispatcherPriority.Render);
+            var scaledFrame = FrameBufferScaler.Copy(e.Pixels, width, height, stride, 4096, 4096);
+            lock (_frameLock)
+            {
+                if (_isClosing || _frameRenderScheduled)
+                {
+                    FrameBufferScaler.Return(scaledFrame);
+                    return;
+                }
+
+                _pendingFrame = scaledFrame;
+                _frameRenderScheduled = true;
+            }
+
+            Dispatcher.BeginInvoke(RenderPendingFrame, DispatcherPriority.Render);
         }
         catch
         {
@@ -103,7 +97,7 @@ public partial class NativeEngineTestWindow : Window
 
     private void RenderPendingFrame()
     {
-        PendingFrame? pending;
+        FrameBufferScaler.ScaledFrame? pending;
         lock (_frameLock)
         {
             pending = _pendingFrame;
@@ -152,7 +146,7 @@ public partial class NativeEngineTestWindow : Window
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(pending.Buffer);
+            FrameBufferScaler.Return(pending);
         }
     }
 
@@ -237,7 +231,7 @@ public partial class NativeEngineTestWindow : Window
 
     private void ReleasePendingFrame()
     {
-        PendingFrame? pending;
+        FrameBufferScaler.ScaledFrame? pending;
         lock (_frameLock)
         {
             pending = _pendingFrame;
@@ -246,7 +240,7 @@ public partial class NativeEngineTestWindow : Window
         }
 
         if (pending is not null)
-            ArrayPool<byte>.Shared.Return(pending.Buffer);
+            FrameBufferScaler.Return(pending);
     }
 
     private void ShowStartupError(Exception ex)
@@ -266,11 +260,4 @@ public partial class NativeEngineTestWindow : Window
         FrameDetailsText.Text = ex.Message;
     }
 
-    private sealed record PendingFrame(
-        byte[] Buffer,
-        int ByteCount,
-        int Width,
-        int Height,
-        int Stride,
-        long PresentationTimeHns);
 }

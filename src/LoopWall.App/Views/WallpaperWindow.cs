@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using LoopWall.App.Services;
 
 using WpfBrushes = System.Windows.Media.Brushes;
 using WpfImage = System.Windows.Controls.Image;
@@ -46,7 +47,9 @@ public sealed class WallpaperWindow : Window
 
     public void UpdateFrame(byte[] pixels, int byteCount, int width, int height, int stride)
     {
-        if (pixels is null || byteCount <= 0 || width <= 0 || height <= 0 || stride < width * 4)
+        if (pixels is null || byteCount <= 0 || width <= 0 || height <= 0 ||
+            (long)width * height > FrameBufferScaler.MaxFramePixels ||
+            (long)stride < (long)width * 4 || byteCount > pixels.Length)
             return;
 
         if (_bitmap is null || _bitmap.PixelWidth != width || _bitmap.PixelHeight != height)

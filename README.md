@@ -17,7 +17,7 @@ Included:
 - Native C++ Media Foundation source-reader engine with a small C ABI
 - Managed x64 P/Invoke bridge with deterministic native-thread cleanup
 - A separate native-engine test window with play, pause, stop and looping controls
-- Bounded preview buffering: the WPF test surface retains at most one pending frame and drops later frames while it is busy
+- Bounded preview buffering and high-resolution frame downscaling: WPF receives at most one pending frame and never allocates a surface larger than about 4.2 million pixels
 - CMake builds and copies `LoopWall.Engine.dll` beside the managed application during a normal x64 build
 - Apply/Stop wallpaper controls in the main window
 - One borderless desktop-attached rendering window per detected monitor
@@ -93,7 +93,8 @@ LoopWall/
 │       ├── Services/
 │       │   ├── SettingsService.cs
 │       │   ├── VideoLibraryService.cs
-│       │   └── DesktopWallpaperService.cs
+│       │   ├── DesktopWallpaperService.cs
+│       │   └── FrameBufferScaler.cs
 │       └── Views/
 │           ├── NativeEngineTestWindow.xaml
 │           ├── NativeEngineTestWindow.xaml.cs

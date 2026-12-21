@@ -7,9 +7,11 @@ Phase 3 adds the first real wallpaper path. LoopWall creates one borderless WPF 
 Build the x64 application from the repository root:
 
 ```powershell
-dotnet build .\src\LoopWall.App\LoopWall.App.csproj -c Release -p:Platform=x64
+dotnet build .\src\LoopWall.App\LoopWall.App.csproj -c Release -p:Platform=x64 --nologo -v:minimal
 & ".\src\LoopWall.App\bin\x64\Release\net10.0-windows\LoopWall.exe"
 ```
+
+The Phase 3 fix was build-verified on 2026-12-19 with 0 warnings and 0 errors. The build used the available MinGW CMake fallback in this environment because Visual Studio was not installed.
 
 Use a short local MP4/H.264 file for the first test:
 
@@ -29,7 +31,7 @@ The application responds to Windows display-layout changes by rebuilding the att
 - `DesktopWallpaperService` owns one native decoder and one wallpaper window per `Screen.AllScreens` display.
 - `DesktopWindowHost` sends the standard `Progman` message, locates a `WorkerW` host, and reparents each WPF HWND using Win32 APIs.
 - Monitor bounds are positioned in physical pixels, which avoids treating `Screen.Bounds` as WPF device-independent units.
-- The native frame callback is copied into one bounded pooled buffer. The UI thread then writes that frame to each monitor surface; frames arriving while a render is pending are dropped.
+- The native frame callback is downscaled into one bounded pooled buffer before WPF sees it. The scaler limits the frame to about 4.2 million pixels and the largest detected monitor dimensions, preventing high-resolution sources from forcing an oversized `WriteableBitmap`. The UI thread then writes that frame to each monitor surface; frames arriving while a render is pending are dropped.
 - Stop/dispose closes all monitor windows and synchronously joins the native decode worker before callback handles are released.
 
 ## Boundaries and limitations
@@ -39,7 +41,7 @@ The application responds to Windows display-layout changes by rebuilding the att
 - The same video frame is shown on every monitor. Per-monitor video selection, crop policies, and independent playback are not implemented yet.
 - There is no fullscreen-game detection, battery policy, sleep/display-power policy, startup integration, or frame-rate governor yet.
 - Media Foundation codec support and hardware decoding remain Windows-, driver-, and codec-dependent. The engine requests hardware transforms but does not prove that a GPU decoder was selected.
-- No real video playback was verified in this environment because the repository contains no sample video. Build and native ABI loading were verified; use a local MP4/H.264 file for runtime validation.
+- Runtime wallpaper playback still requires a manual Windows desktop check with a local MP4/H.264 file. The managed build, native ABI loading, and high-resolution frame-bounding code were verified; codec selection and actual hardware decode were not.
 
 ## Troubleshooting
 

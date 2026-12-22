@@ -45,6 +45,12 @@ public sealed class WallpaperWindow : Window
 
     public Rectangle MonitorBounds { get; }
 
+    public void ReleaseResources()
+    {
+        _image.Source = null;
+        _bitmap = null;
+    }
+
     public void UpdateFrame(byte[] pixels, int byteCount, int width, int height, int stride)
     {
         if (pixels is null || byteCount <= 0 || width <= 0 || height <= 0 ||

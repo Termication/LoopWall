@@ -144,6 +144,7 @@ public sealed class DesktopWallpaperService : IDisposable
         {
             try
             {
+                window.ReleaseResources();
                 window.Close();
             }
             catch
@@ -167,8 +168,9 @@ public sealed class DesktopWallpaperService : IDisposable
 
             lock (_frameLock)
             {
-                // Keep one pending frame at most. This prevents a slow WPF/UI
-                // thread from turning playback into an unbounded memory queue.
+                // Keep one pending frame at most. The flag remains set through
+                // the whole UI render, so a slow WritePixels call cannot cause
+                // another full frame to be copied at the same time.
                 if (_disposed || _renderScheduled)
                     return;
             }
@@ -208,11 +210,14 @@ public sealed class DesktopWallpaperService : IDisposable
         {
             frame = _pendingFrame;
             _pendingFrame = null;
-            _renderScheduled = false;
         }
 
         if (frame is null)
+        {
+            lock (_frameLock)
+                _renderScheduled = false;
             return;
+        }
 
         try
         {
@@ -228,6 +233,8 @@ public sealed class DesktopWallpaperService : IDisposable
         finally
         {
             FrameBufferScaler.Return(frame);
+            lock (_frameLock)
+                _renderScheduled = false;
         }
     }
 

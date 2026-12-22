@@ -16,8 +16,9 @@ Included:
 - JSON settings stored under `%LOCALAPPDATA%\LoopWall\settings.json`
 - Native C++ Media Foundation source-reader engine with a small C ABI
 - Managed x64 P/Invoke bridge with deterministic native-thread cleanup
+- Native Media Foundation output is capped at 3840×2160 when a larger source can be resized; unsupported codecs fall back safely to managed downscaling
 - A separate native-engine test window with play, pause, stop and looping controls
-- Bounded preview buffering and high-resolution frame downscaling: WPF receives at most one pending frame and never allocates a surface larger than about 4.2 million pixels
+- Bounded preview buffering and high-resolution frame downscaling: WPF receives at most one pending frame, drops frames while a render is in progress, and never allocates a surface larger than about 4.2 million pixels
 - CMake builds and copies `LoopWall.Engine.dll` beside the managed application during a normal x64 build
 - Apply/Stop wallpaper controls in the main window
 - One borderless desktop-attached rendering window per detected monitor

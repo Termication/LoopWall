@@ -10,6 +10,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <algorithm>
 #include <mutex>
 #include <new>
 #include <string>
@@ -22,6 +23,8 @@ using Microsoft::WRL::ComPtr;
 namespace
 {
     constexpr uint32_t kMaxFrameDimension = 16'384;
+    constexpr uint32_t kMaxOutputWidth = 3'840;
+    constexpr uint32_t kMaxOutputHeight = 2'160;
 
     std::wstring FormatFailure(const wchar_t* operation, HRESULT result)
     {
@@ -83,6 +86,28 @@ namespace
 
         stride = rawStride;
         return S_OK;
+    }
+
+    void GetBoundedOutputSize(
+        const uint32_t sourceWidth,
+        const uint32_t sourceHeight,
+        uint32_t& outputWidth,
+        uint32_t& outputHeight)
+    {
+        outputWidth = 0;
+        outputHeight = 0;
+        if (sourceWidth == 0 || sourceHeight == 0 ||
+            (sourceWidth <= kMaxOutputWidth && sourceHeight <= kMaxOutputHeight))
+        {
+            return;
+        }
+
+        const double scale = std::min(
+            kMaxOutputWidth / static_cast<double>(sourceWidth),
+            kMaxOutputHeight / static_cast<double>(sourceHeight));
+
+        outputWidth = std::max(2u, static_cast<uint32_t>(sourceWidth * scale) & ~1u);
+        outputHeight = std::max(2u, static_cast<uint32_t>(sourceHeight * scale) & ~1u);
     }
 }
 
@@ -317,7 +342,7 @@ private:
         if (SUCCEEDED(result))
             result = attributes->SetUINT32(MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, TRUE);
         if (SUCCEEDED(result))
-            result = attributes->SetUINT32(MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, TRUE);
+            result = attributes->SetUINT32(MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, TRUE);
         if (SUCCEEDED(result))
             result = attributes->SetUINT32(MF_LOW_LATENCY, TRUE);
 
@@ -329,6 +354,26 @@ private:
         if (SUCCEEDED(result))
             result = reader->SetStreamSelection(MF_SOURCE_READER_FIRST_VIDEO_STREAM, TRUE);
 
+        uint32_t requestedWidth = 0;
+        uint32_t requestedHeight = 0;
+        if (SUCCEEDED(result))
+        {
+            ComPtr<IMFMediaType> sourceType;
+            const HRESULT sourceTypeResult = reader->GetCurrentMediaType(
+                MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                &sourceType);
+            if (SUCCEEDED(sourceTypeResult))
+            {
+                uint32_t sourceWidth = 0;
+                uint32_t sourceHeight = 0;
+                if (SUCCEEDED(MFGetAttributeSize(
+                        sourceType.Get(), MF_MT_FRAME_SIZE, &sourceWidth, &sourceHeight)))
+                {
+                    GetBoundedOutputSize(sourceWidth, sourceHeight, requestedWidth, requestedHeight);
+                }
+            }
+        }
+
         ComPtr<IMFMediaType> outputType;
         if (SUCCEEDED(result))
             result = MFCreateMediaType(&outputType);
@@ -337,7 +382,21 @@ private:
         if (SUCCEEDED(result))
             result = outputType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
         if (SUCCEEDED(result))
+        {
+            if (requestedWidth > 0 && requestedHeight > 0)
+                result = MFSetAttributeSize(outputType.Get(), MF_MT_FRAME_SIZE, requestedWidth, requestedHeight);
+        }
+        if (SUCCEEDED(result))
             result = reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, outputType.Get());
+
+        if (FAILED(result) && requestedWidth > 0 && requestedHeight > 0)
+        {
+            // Some codecs or Windows builds do not expose a resizable output
+            // type. Keep playback working at the native size in that case; the
+            // managed bounded scaler remains the final safety net.
+            outputType->DeleteItem(MF_MT_FRAME_SIZE);
+            result = reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, outputType.Get());
+        }
 
         uint32_t width = 0;
         uint32_t height = 0;

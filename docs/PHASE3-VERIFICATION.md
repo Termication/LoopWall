@@ -24,6 +24,8 @@ Use a short local MP4/H.264 file for the first test:
 7. Click **Stop wallpaper** and confirm the desktop returns to its normal background.
 8. Open **Native engine test** separately if you need to inspect decoded dimensions and pause/resume behavior.
 
+For the memory check, watch LoopWall in Task Manager for at least 60 seconds after **Apply wallpaper**. A one-time rise while the decoder and monitor surfaces initialize is expected; private memory should then level off rather than grow linearly. If it still rises continuously, record the video resolution, monitor count, and whether **Memory** or **GPU memory** is increasing.
+
 The application responds to Windows display-layout changes by rebuilding the attached monitor windows. If Explorer has just restarted, press **Stop wallpaper** and **Apply wallpaper** again if the desktop host is not yet available.
 
 ## What is implemented
@@ -31,7 +33,8 @@ The application responds to Windows display-layout changes by rebuilding the att
 - `DesktopWallpaperService` owns one native decoder and one wallpaper window per `Screen.AllScreens` display.
 - `DesktopWindowHost` sends the standard `Progman` message, locates a `WorkerW` host, and reparents each WPF HWND using Win32 APIs.
 - Monitor bounds are positioned in physical pixels, which avoids treating `Screen.Bounds` as WPF device-independent units.
-- The native frame callback is downscaled into one bounded pooled buffer before WPF sees it. The scaler limits the frame to about 4.2 million pixels and the largest detected monitor dimensions, preventing high-resolution sources from forcing an oversized `WriteableBitmap`. The UI thread then writes that frame to each monitor surface; frames arriving while a render is pending are dropped.
+- Media Foundation is asked to resize sources larger than 3840×2160 before delivering RGB32 samples. If a codec or Windows build rejects that output type, playback falls back to the native format and the managed scaler remains as a safety net.
+- The managed native-frame callback is downscaled into one bounded pooled buffer before WPF sees it. The scaler limits the frame to about 4.2 million pixels and the largest detected monitor dimensions, preventing high-resolution sources from forcing an oversized `WriteableBitmap`. The UI thread then writes that frame to each monitor surface; frames arriving while a render is queued or in progress are dropped, so WPF cannot accumulate a render backlog.
 - Stop/dispose closes all monitor windows and synchronously joins the native decode worker before callback handles are released.
 
 ## Boundaries and limitations

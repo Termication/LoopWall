@@ -102,11 +102,14 @@ public partial class NativeEngineTestWindow : Window
         {
             pending = _pendingFrame;
             _pendingFrame = null;
-            _frameRenderScheduled = false;
         }
 
         if (pending is null)
+        {
+            lock (_frameLock)
+                _frameRenderScheduled = false;
             return;
+        }
 
         try
         {
@@ -147,6 +150,8 @@ public partial class NativeEngineTestWindow : Window
         finally
         {
             FrameBufferScaler.Return(pending);
+            lock (_frameLock)
+                _frameRenderScheduled = false;
         }
     }
 

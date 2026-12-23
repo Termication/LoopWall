@@ -8,6 +8,13 @@
         <SolidColorBrush x:Key="WindowBrush" Color="#10141D"/>
         <SolidColorBrush x:Key="PanelBrush" Color="#191F2B"/>
         <SolidColorBrush x:Key="MutedBrush" Color="#9AA7BA"/>
+        <SolidColorBrush x:Key="NeutralBadgeBrush" Color="#273448"/>
+        <SolidColorBrush x:Key="NeutralDotBrush" Color="#9AA7BA"/>
+        <SolidColorBrush x:Key="SuccessBadgeBrush" Color="#1C302A"/>
+        <SolidColorBrush x:Key="SuccessDotBrush" Color="#55D69A"/>
+        <SolidColorBrush x:Key="ErrorBadgeBrush" Color="#3B2024"/>
+        <SolidColorBrush x:Key="ErrorDotBrush" Color="#FF7A86"/>
+        <SolidColorBrush x:Key="ErrorTextBrush" Color="#FFB8C0"/>
         <Style TargetType="Button">
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="Background" Value="#283448"/>

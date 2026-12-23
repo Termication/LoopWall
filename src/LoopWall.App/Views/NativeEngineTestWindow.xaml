@@ -62,7 +62,7 @@
             </StackPanel>
         </Grid>
 
-        <TextBlock Grid.Row="3" Text="This is a Phase 2 diagnostic preview. It does not set a desktop wallpaper and does not prove GPU decoding."
+        <TextBlock Grid.Row="3" Text="This is a separate native diagnostic preview. It does not set a desktop wallpaper and does not prove GPU decoding."
                    Foreground="#E7BC72" FontSize="11" Margin="0,15,0,0" TextWrapping="Wrap"/>
     </Grid>
 </Window>

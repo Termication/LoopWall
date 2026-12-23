@@ -29,10 +29,10 @@
                     <TextBlock Text="Your desktop, in motion." Foreground="{StaticResource MutedBrush}" FontSize="12"/>
                 </StackPanel>
             </StackPanel>
-            <Border Grid.Column="1" Background="#1C302A" CornerRadius="20" Padding="12,7" VerticalAlignment="Center">
+            <Border x:Name="EngineModeBadge" Grid.Column="1" Background="{StaticResource NeutralBadgeBrush}" CornerRadius="20" Padding="12,7" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
-                    <Ellipse Width="7" Height="7" Fill="#55D69A" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="EngineModeText" Text="Preview mode" Foreground="#A8E7C8" FontSize="12" FontWeight="SemiBold"/>
+                    <Ellipse x:Name="EngineModeDot" Width="7" Height="7" Fill="{StaticResource NeutralDotBrush}" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="EngineModeText" Text="Preview mode" Foreground="#D6DFED" FontSize="12" FontWeight="SemiBold"/>
                 </StackPanel>
             </Border>
         </Grid>
@@ -93,20 +93,24 @@
                             <TextBlock x:Name="SelectedVideoName" Text="No video selected"
                                        FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                             <TextBlock x:Name="SelectedVideoDetails" Text="Choose a video from your library"
-                                       Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,4,0,0"/>
+                                       Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,4,0,0"
+                                       TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
                             <Button x:Name="PlayPauseButton" Content="Play" Click="PlayPauseButton_Click"
                                     IsEnabled="False" Margin="0,0,8,0"/>
                             <Button Content="Stop" Click="StopButton_Click" IsEnabled="False" x:Name="StopButton" Margin="0,0,8,0"/>
                             <Button x:Name="NativeEngineTestButton" Content="Native engine test"
-                                    Click="NativeEngineTestButton_Click" IsEnabled="False" Margin="0,0,8,0"/>
+                                    Click="NativeEngineTestButton_Click" IsEnabled="False" Margin="0,0,8,0"
+                                    ToolTip="Open the separate Media Foundation diagnostic preview"/>
                             <Button x:Name="ApplyWallpaperButton" Content="Apply wallpaper"
                                     Click="ApplyWallpaperButton_Click" IsEnabled="False"
-                                    Background="{StaticResource AccentBrush}" Margin="0,0,8,0"/>
+                                    Background="{StaticResource AccentBrush}" Margin="0,0,8,0"
+                                    ToolTip="Attach the selected video behind the desktop icons"/>
                             <Button x:Name="StopWallpaperButton" Content="Stop wallpaper"
-                                    Click="StopWallpaperButton_Click" IsEnabled="False"/>
-                        </StackPanel>
+                                    Click="StopWallpaperButton_Click" IsEnabled="False"
+                                    ToolTip="Remove the wallpaper surfaces and return to preview mode"/>
+                        </WrapPanel>
                     </Grid>
                     <TextBlock Grid.Row="3" Text="Phase 3 attaches one borderless rendering surface per monitor behind the desktop icons."
                                Foreground="#E7BC72" FontSize="11" Margin="0,15,0,0" TextWrapping="Wrap"/>

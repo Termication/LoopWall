@@ -59,6 +59,7 @@ public partial class MainWindow : Window
 
         VideoPreview.Stop();
         VideoPreview.Source = null;
+        _wallpaperService.Error -= WallpaperService_Error;
         _wallpaperService.Dispose();
     }
 
@@ -219,14 +220,14 @@ public partial class MainWindow : Window
         try
         {
             _wallpaperService.Apply(selected.FullPath);
-            EngineModeText.Text = $"Wallpaper active ({_wallpaperService.MonitorCount} monitor{(_wallpaperService.MonitorCount == 1 ? "" : "s")})";
+            SetWallpaperMode($"Wallpaper active ({_wallpaperService.MonitorCount} monitor{(_wallpaperService.MonitorCount == 1 ? "" : "s")})", active: true);
             StopWallpaperButton.IsEnabled = true;
             ApplyWallpaperButton.IsEnabled = true;
             StatusText.Text = "Wallpaper attached behind desktop icons";
         }
         catch (Exception ex)
         {
-            EngineModeText.Text = "Wallpaper unavailable";
+            SetWallpaperMode("Wallpaper unavailable", active: false, error: true);
             StopWallpaperButton.IsEnabled = false;
             StatusText.Text = "Wallpaper could not be applied";
             System.Windows.MessageBox.Show(this,
@@ -238,7 +239,7 @@ public partial class MainWindow : Window
     private void StopWallpaperButton_Click(object sender, RoutedEventArgs e)
     {
         _wallpaperService.Stop();
-        EngineModeText.Text = "Preview mode";
+        SetWallpaperMode("Preview mode", active: false);
         StopWallpaperButton.IsEnabled = false;
         StatusText.Text = "Desktop wallpaper stopped";
     }
@@ -251,13 +252,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        EngineModeText.Text = "Wallpaper engine error";
+        SetWallpaperMode("Wallpaper engine error", active: false, error: true);
+        StopWallpaperButton.IsEnabled = _wallpaperService.IsRunning;
         StatusText.Text = e.Message;
     }
 
     private void UpdateLibraryCount()
     {
         LibraryCountText.Text = $"{_videos.Count} video{(_videos.Count == 1 ? "" : "s")}";
+    }
+
+    private void SetWallpaperMode(string text, bool active, bool error = false)
+    {
+        EngineModeText.Text = text;
+        var badgeKey = error ? "ErrorBadgeBrush" : active ? "SuccessBadgeBrush" : "NeutralBadgeBrush";
+        var dotKey = error ? "ErrorDotBrush" : active ? "SuccessDotBrush" : "NeutralDotBrush";
+        EngineModeBadge.Background = (System.Windows.Media.Brush)FindResource(badgeKey);
+        EngineModeDot.Fill = (System.Windows.Media.Brush)FindResource(dotKey);
+        EngineModeText.Foreground = (System.Windows.Media.Brush)FindResource(error ? "ErrorTextBrush" : "MutedBrush");
     }
 
     private void ShowPlaybackError(string message)

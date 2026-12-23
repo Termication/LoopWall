@@ -11,7 +11,7 @@ dotnet build .\src\LoopWall.App\LoopWall.App.csproj -c Release -p:Platform=x64 -
 & ".\src\LoopWall.App\bin\x64\Release\net10.0-windows\LoopWall.exe"
 ```
 
-The Phase 3 fix was build-verified on 2026-12-19 with 0 warnings and 0 errors. The build used the available MinGW CMake fallback in this environment because Visual Studio was not installed.
+The Phase 3 implementation is build-verified with 0 warnings and 0 errors. This environment uses the available MinGW CMake fallback because Visual Studio is not installed.
 
 Use a short local MP4/H.264 file for the first test:
 
@@ -31,6 +31,7 @@ The application responds to Windows display-layout changes by rebuilding the att
 ## What is implemented
 
 - `DesktopWallpaperService` owns one native decoder and one wallpaper window per `Screen.AllScreens` display.
+- All monitor windows share one `WriteableBitmap` for the current frame because Phase 3 shows the same video on every display; this avoids duplicating the large pixel surface per monitor.
 - `DesktopWindowHost` sends the standard `Progman` message, locates a `WorkerW` host, and reparents each WPF HWND using Win32 APIs.
 - Monitor bounds are positioned in physical pixels, which avoids treating `Screen.Bounds` as WPF device-independent units.
 - Media Foundation is asked to resize sources larger than 3840×2160 before delivering RGB32 samples. If a codec or Windows build rejects that output type, playback falls back to the native format and the managed scaler remains as a safety net.
@@ -55,3 +56,4 @@ The application responds to Windows display-layout changes by rebuilding the att
 | Only one monitor updates | Confirm Windows sees all displays in Settings, then stop/apply after the display layout is settled. |
 | App closes but wallpaper remains | Reopen LoopWall and click **Stop wallpaper**; this is a shell-host race to investigate before release. |
 | Video is black or fails | Try a local MP4/H.264 file, then follow the Phase 2 codec checks. |
+| Build says `LoopWall.exe` is locked | Close the running LoopWall instance, then rebuild. A separate validation build can use `-p:OutDir=.\src\LoopWall.App\bin\x64\Release\phase3-polish\`. |

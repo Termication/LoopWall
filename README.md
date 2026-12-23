@@ -4,6 +4,7 @@ LoopWall is a Windows animated-wallpaper application. The project uses a WPF fro
 
 ---------------------------
 
+
 ## Current status — Phase 3 desktop integration
 
 Included:
@@ -22,6 +23,7 @@ Included:
 - CMake builds and copies `LoopWall.Engine.dll` beside the managed application during a normal x64 build
 - Apply/Stop wallpaper controls in the main window
 - One borderless desktop-attached rendering window per detected monitor
+- One shared WPF bitmap across monitor surfaces when the same frame is shown everywhere
 - Display-layout change handling that rebuilds the attached monitor windows
 
 Not included yet:

@@ -157,7 +157,7 @@ public partial class NativeEngineTestWindow : Window
 
     private void Engine_Error(object? sender, NativeEngineErrorEventArgs e)
     {
-        _ = Dispatcher.BeginInvoke(() =>
+        TryBeginInvoke(() =>
         {
             if (_isClosing)
                 return;
@@ -232,6 +232,9 @@ public partial class NativeEngineTestWindow : Window
             _engine.Dispose();
             _engine = null;
         }
+
+        NativePreview.Source = null;
+        _bitmap = null;
     }
 
     private void ReleasePendingFrame()
@@ -263,6 +266,21 @@ public partial class NativeEngineTestWindow : Window
     {
         PlaybackStateText.Text = "Playback control error";
         FrameDetailsText.Text = ex.Message;
+    }
+
+    private void TryBeginInvoke(Action action)
+    {
+        if (_isClosing || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+            return;
+
+        try
+        {
+            Dispatcher.BeginInvoke(action, DispatcherPriority.Normal);
+        }
+        catch (InvalidOperationException)
+        {
+            // The window may be closing while the native worker reports its final error.
+        }
     }
 
 }

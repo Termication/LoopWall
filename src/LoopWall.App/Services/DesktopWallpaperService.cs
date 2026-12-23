@@ -3,6 +3,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using LoopWall.App.Interop;
 using LoopWall.App.Views;
@@ -22,9 +24,11 @@ public sealed class DesktopWallpaperService : IDisposable
     private readonly List<WallpaperWindow> _windows = [];
     private NativePlaybackEngine? _engine;
     private FrameBufferScaler.ScaledFrame? _pendingFrame;
+    private WriteableBitmap? _sharedBitmap;
     private bool _renderScheduled;
     private bool _disposed;
     private bool _rebuilding;
+    private int _displayChangeScheduled;
     private int _maxRenderWidth = 3840;
     private int _maxRenderHeight = 2160;
 
@@ -133,7 +137,17 @@ public sealed class DesktopWallpaperService : IDisposable
         catch
         {
             foreach (var window in created)
-                window.Close();
+            {
+                try
+                {
+                    window.ReleaseResources();
+                    window.Close();
+                }
+                catch
+                {
+                    // Continue cleaning up the remaining windows.
+                }
+            }
             throw;
         }
     }
@@ -145,6 +159,14 @@ public sealed class DesktopWallpaperService : IDisposable
             try
             {
                 window.ReleaseResources();
+            }
+            catch
+            {
+                // Continue to close the native window even if source cleanup races.
+            }
+
+            try
+            {
                 window.Close();
             }
             catch
@@ -154,6 +176,7 @@ public sealed class DesktopWallpaperService : IDisposable
         }
 
         _windows.Clear();
+        _sharedBitmap = null;
     }
 
     private void Engine_FrameReady(object? sender, NativeFrameEventArgs e)
@@ -221,8 +244,19 @@ public sealed class DesktopWallpaperService : IDisposable
 
         try
         {
+            if (_windows.Count == 0)
+                return;
+
+            var bitmap = EnsureSharedBitmap(frame.Width, frame.Height);
             foreach (var window in _windows)
-                window.UpdateFrame(frame.Buffer, frame.ByteCount, frame.Width, frame.Height, frame.Stride);
+                window.SetFrameSource(bitmap);
+
+            bitmap.WritePixels(
+                new Int32Rect(0, 0, frame.Width, frame.Height),
+                frame.Buffer,
+                frame.Stride,
+                0,
+                0);
         }
         catch (Exception ex)
         {
@@ -240,7 +274,9 @@ public sealed class DesktopWallpaperService : IDisposable
 
     private void Engine_Error(object? sender, NativeEngineErrorEventArgs e)
     {
-        _dispatcher.BeginInvoke(() => Error?.Invoke(this, new DesktopWallpaperErrorEventArgs(e.Message)));
+        BeginInvokeSafe(
+            () => Error?.Invoke(this, new DesktopWallpaperErrorEventArgs(e.Message)),
+            DispatcherPriority.Normal);
     }
 
     private void DisplaySettingsChanged(object? sender, EventArgs e)
@@ -248,13 +284,20 @@ public sealed class DesktopWallpaperService : IDisposable
         if (_disposed)
             return;
 
-        _dispatcher.BeginInvoke(RebuildForDisplayChange, DispatcherPriority.Normal);
+        if (System.Threading.Interlocked.Exchange(ref _displayChangeScheduled, 1) == 1)
+            return;
+
+        if (!BeginInvokeSafe(RebuildForDisplayChange, DispatcherPriority.Normal))
+            System.Threading.Interlocked.Exchange(ref _displayChangeScheduled, 0);
     }
 
     private void RebuildForDisplayChange()
     {
         if (_rebuilding || _engine is null || _disposed)
+        {
+            System.Threading.Interlocked.Exchange(ref _displayChangeScheduled, 0);
             return;
+        }
 
         _rebuilding = true;
         try
@@ -269,6 +312,23 @@ public sealed class DesktopWallpaperService : IDisposable
         finally
         {
             _rebuilding = false;
+            System.Threading.Interlocked.Exchange(ref _displayChangeScheduled, 0);
+        }
+    }
+
+    private bool BeginInvokeSafe(Action action, DispatcherPriority priority)
+    {
+        if (_dispatcher.HasShutdownStarted || _dispatcher.HasShutdownFinished)
+            return false;
+
+        try
+        {
+            _dispatcher.BeginInvoke(action, priority);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
         }
     }
 
@@ -284,6 +344,22 @@ public sealed class DesktopWallpaperService : IDisposable
 
         if (frame is not null)
             FrameBufferScaler.Return(frame);
+    }
+
+    private WriteableBitmap EnsureSharedBitmap(int width, int height)
+    {
+        if (_sharedBitmap is null || _sharedBitmap.PixelWidth != width || _sharedBitmap.PixelHeight != height)
+        {
+            _sharedBitmap = new WriteableBitmap(
+                width,
+                height,
+                96,
+                96,
+                PixelFormats.Bgr32,
+                null);
+        }
+
+        return _sharedBitmap;
     }
 
     private void ThrowIfDisposed()

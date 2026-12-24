@@ -223,7 +223,8 @@ public partial class MainWindow : Window
             SetWallpaperMode($"Wallpaper active ({_wallpaperService.MonitorCount} monitor{(_wallpaperService.MonitorCount == 1 ? "" : "s")})", active: true);
             StopWallpaperButton.IsEnabled = true;
             ApplyWallpaperButton.IsEnabled = true;
-            StatusText.Text = "Wallpaper attached behind desktop icons";
+            StatusText.Text = _wallpaperService.RendererWarning
+                ?? $"Wallpaper attached behind desktop icons using {_wallpaperService.RenderingMode}";
         }
         catch (Exception ex)
         {

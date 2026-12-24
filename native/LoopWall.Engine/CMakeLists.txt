@@ -3,6 +3,7 @@ project(LoopWallEngine VERSION 0.2.0 LANGUAGES CXX)
 
 add_library(LoopWall.Engine SHARED
     src/Engine.cpp
+    src/Direct3D11Renderer.cpp
 )
 
 target_include_directories(LoopWall.Engine
@@ -31,6 +32,9 @@ target_link_libraries(LoopWall.Engine PRIVATE
     ole32
     oleaut32
     uuid
+    d3d11
+    dxgi
+    d3dcompiler
 )
 
 set_target_properties(LoopWall.Engine PROPERTIES

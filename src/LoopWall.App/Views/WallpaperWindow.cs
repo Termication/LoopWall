@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -43,6 +44,8 @@ public sealed class WallpaperWindow : Window
     }
 
     public Rectangle MonitorBounds { get; }
+
+    public IntPtr Handle => new WindowInteropHelper(this).EnsureHandle();
 
     public void ReleaseResources()
     {

@@ -18,6 +18,7 @@ extern "C" {
 
 // Opaque native engine handle.
 typedef struct LoopWallEngineHandle LoopWallEngineHandle;
+typedef struct LoopWallD3DRenderer LoopWallD3DRenderer;
 
 
 // Called whenever a video frame has been decoded.
@@ -94,6 +95,39 @@ LOOPWALL_API int32_t LOOPWALL_CALL
 LoopWallEngine_SetLooping(
     LoopWallEngineHandle* engine,
     int32_t enabled
+);
+
+
+// Creates and releases the optional Direct3D 11 wallpaper renderer.
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallD3DRenderer_Create(LoopWallD3DRenderer** renderer);
+
+LOOPWALL_API void LOOPWALL_CALL
+LoopWallD3DRenderer_Destroy(LoopWallD3DRenderer* renderer);
+
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallD3DRenderer_AttachWindow(
+    LoopWallD3DRenderer* renderer,
+    void* windowHandle,
+    uint32_t width,
+    uint32_t height
+);
+
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallD3DRenderer_ResizeWindow(
+    LoopWallD3DRenderer* renderer,
+    void* windowHandle,
+    uint32_t width,
+    uint32_t height
+);
+
+LOOPWALL_API int32_t LOOPWALL_CALL
+LoopWallD3DRenderer_RenderFrame(
+    LoopWallD3DRenderer* renderer,
+    const uint8_t* pixels,
+    uint32_t width,
+    uint32_t height,
+    uint32_t stride
 );
 
 

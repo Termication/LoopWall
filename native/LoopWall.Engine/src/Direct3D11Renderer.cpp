@@ -159,7 +159,7 @@ public:
 
         std::lock_guard lock(m_mutex);
         if (m_surfaces.empty() || m_device == nullptr || m_context == nullptr)
-            return MF_E_NOT_INITIALIZED;
+            return E_UNEXPECTED;
 
         HRESULT result = EnsureFrameTexture(width, height);
         if (FAILED(result))
@@ -556,5 +556,4 @@ extern "C"
             return static_cast<int32_t>(E_FAIL);
         }
     }
-}
 }

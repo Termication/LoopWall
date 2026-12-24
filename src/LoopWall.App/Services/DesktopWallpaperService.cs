@@ -161,6 +161,9 @@ public sealed class DesktopWallpaperService : IDisposable
 
     private void CloseWallpaperWindows()
     {
+        _d3dRenderer?.Dispose();
+        _d3dRenderer = null;
+
         foreach (var window in _windows.ToArray())
         {
             try
@@ -184,8 +187,6 @@ public sealed class DesktopWallpaperService : IDisposable
 
         _windows.Clear();
         _sharedBitmap = null;
-        _d3dRenderer?.Dispose();
-        _d3dRenderer = null;
     }
 
     private void Engine_FrameReady(object? sender, NativeFrameEventArgs e)

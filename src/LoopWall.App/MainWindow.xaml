@@ -112,7 +112,7 @@
                                     ToolTip="Remove the wallpaper surfaces and return to preview mode"/>
                         </WrapPanel>
                     </Grid>
-                    <TextBlock Grid.Row="3" Text="Phase 3 attaches one borderless rendering surface per monitor behind the desktop icons."
+                    <TextBlock Grid.Row="3" Text="Phase 4 renders the wallpaper through Direct3D 11 when available, with a WPF fallback."
                                Foreground="#E7BC72" FontSize="11" Margin="0,15,0,0" TextWrapping="Wrap"/>
                 </Grid>
             </Border>
@@ -183,7 +183,7 @@
 
         <!-- Footer -->
         <DockPanel Grid.Row="2" Margin="0,18,0,0">
-            <TextBlock Text="LOOPWALL  •  PHASE 3" Foreground="#65748A" FontSize="10"
+            <TextBlock Text="LOOPWALL  •  PHASE 4" Foreground="#65748A" FontSize="10"
                        FontWeight="Bold" VerticalAlignment="Center"/>
             <TextBlock x:Name="StatusText" Text="Ready" Foreground="{StaticResource MutedBrush}"
                        FontSize="11" DockPanel.Dock="Right" HorizontalAlignment="Right"/>

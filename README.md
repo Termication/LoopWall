@@ -5,7 +5,7 @@ LoopWall is a Windows animated-wallpaper application. The project uses a WPF fro
 ---------------------------
 
 
-## Current status — Phase 3 desktop integration
+## Current status — Phase 4 Direct3D 11 rendering
 
 Included:
 - WPF desktop application shell
@@ -24,15 +24,17 @@ Included:
 - Apply/Stop wallpaper controls in the main window
 - One borderless desktop-attached rendering window per detected monitor
 - One shared WPF bitmap across monitor surfaces when the same frame is shown everywhere
+- Native Direct3D 11 renderer with one swap chain per desktop monitor and a fullscreen textured quad
+- Automatic WPF fallback when Direct3D 11 device, shader, swap-chain, or present setup is unavailable
+- GPU texture upload and aspect-preserving crop for wallpaper frames
 - Display-layout change handling that rebuilds the attached monitor windows
 
 Not included yet:
-- Direct3D rendering
 - Fullscreen-game detection / automatic pause
 
-The original WPF `MediaElement` preview remains unchanged and separate from the native diagnostic preview. Phase 3 now attaches the native decoded frames behind desktop icons, but it still uses WPF `WriteableBitmap` surfaces and CPU frame copies; Direct3D rendering and deeper power/performance policies remain later phases.
+The original WPF `MediaElement` preview remains unchanged and separate from the native diagnostic preview. Phase 4 uses the native Direct3D 11 renderer for the desktop wallpaper when available; WPF `WriteableBitmap` remains an automatic compatibility fallback.
 
-The native engine requests Media Foundation video processing and hardware transforms where Windows can use them, then requests `RGB32` frames for the WPF diagnostic and wallpaper surfaces. That request is only a preference: this project does not detect or prove NVIDIA, AMD or Intel hardware decoding. Windows selects the actual source handler and decoder. See [Phase 2 verification](docs/PHASE2-VERIFICATION.md) and [Phase 3 verification](docs/PHASE3-VERIFICATION.md) for supported test expectations and manual checks.
+The native engine requests Media Foundation video processing and hardware transforms where Windows can use them, then requests `RGB32` frames for the WPF diagnostic and Direct3D wallpaper surfaces. That request is only a preference: this project does not detect or prove NVIDIA, AMD or Intel hardware decoding. Windows selects the actual source handler and decoder. See [Phase 2 verification](docs/PHASE2-VERIFICATION.md), [Phase 3 verification](docs/PHASE3-VERIFICATION.md), and [Phase 4 verification](docs/PHASE4-VERIFICATION.md) for supported test expectations and manual checks.
 
 ## Requirements
 
@@ -97,7 +99,8 @@ LoopWall/
 │       │   ├── SettingsService.cs
 │       │   ├── VideoLibraryService.cs
 │       │   ├── DesktopWallpaperService.cs
-│       │   └── FrameBufferScaler.cs
+│       │   ├── FrameBufferScaler.cs
+│       │   └── NativeD3DRenderer.cs
 │       └── Views/
 │           ├── NativeEngineTestWindow.xaml
 │           ├── NativeEngineTestWindow.xaml.cs
@@ -108,6 +111,8 @@ LoopWall/
 │       ├── include/
 │       │   └── LoopWallEngine.h
 │       └── src/
+│           ├── Direct3D11Renderer.cpp
+│           ├── Direct3D11Renderer.h
 │           └── Engine.cpp
 └── docs/
     ├── PHASE2-VERIFICATION.md
@@ -128,6 +133,6 @@ The app stores file paths, not copies of the video files. If a video is moved or
 
 1. Phase 1: WPF application foundation and local preview.
 2. Phase 2: Native Media Foundation playback engine and diagnostic preview.
-3. Phase 3: Windows desktop attachment and multi-monitor support — current.
-4. Phase 4: Direct3D 11 rendering, hardware decode and resource policies.
+3. Phase 3: Windows desktop attachment and multi-monitor support — complete baseline.
+4. Phase 4: Direct3D 11 rendering and resource policies — current.
 5. Phase 5: Startup, power management and fullscreen-aware pause.

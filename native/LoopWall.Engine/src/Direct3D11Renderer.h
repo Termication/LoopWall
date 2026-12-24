@@ -1,5 +1,7 @@
 #pragma once
 
+#include "LoopWallEngine.h"
+
 #include <cstdint>
 #include <memory>
 
@@ -15,19 +17,19 @@ struct LoopWallD3DRenderer
 
 extern "C"
 {
-    int32_t __cdecl LoopWallD3DRenderer_Create(LoopWallD3DRenderer** renderer);
-    void __cdecl LoopWallD3DRenderer_Destroy(LoopWallD3DRenderer* renderer);
-    int32_t __cdecl LoopWallD3DRenderer_AttachWindow(
+    LOOPWALL_API int32_t LOOPWALL_CALL LoopWallD3DRenderer_Create(LoopWallD3DRenderer** renderer);
+    LOOPWALL_API void LOOPWALL_CALL LoopWallD3DRenderer_Destroy(LoopWallD3DRenderer* renderer);
+    LOOPWALL_API int32_t LOOPWALL_CALL LoopWallD3DRenderer_AttachWindow(
         LoopWallD3DRenderer* renderer,
         void* windowHandle,
         uint32_t width,
         uint32_t height);
-    int32_t __cdecl LoopWallD3DRenderer_ResizeWindow(
+    LOOPWALL_API int32_t LOOPWALL_CALL LoopWallD3DRenderer_ResizeWindow(
         LoopWallD3DRenderer* renderer,
         void* windowHandle,
         uint32_t width,
         uint32_t height);
-    int32_t __cdecl LoopWallD3DRenderer_RenderFrame(
+    LOOPWALL_API int32_t LOOPWALL_CALL LoopWallD3DRenderer_RenderFrame(
         LoopWallD3DRenderer* renderer,
         const uint8_t* pixels,
         uint32_t width,

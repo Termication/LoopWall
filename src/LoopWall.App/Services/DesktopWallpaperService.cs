@@ -23,6 +23,7 @@ public sealed class DesktopWallpaperService : IDisposable
     private readonly object _frameLock = new();
     private readonly List<WallpaperWindow> _windows = [];
     private NativePlaybackEngine? _engine;
+    private NativeD3DRenderer? _d3dRenderer;
     private FrameBufferScaler.ScaledFrame? _pendingFrame;
     private WriteableBitmap? _sharedBitmap;
     private bool _renderScheduled;
@@ -44,6 +45,10 @@ public sealed class DesktopWallpaperService : IDisposable
 
     public int MonitorCount => _windows.Count;
 
+    public string RenderingMode => _d3dRenderer is null ? "WPF fallback" : "Direct3D 11";
+
+    public string? RendererWarning { get; private set; }
+
     public void Apply(string filePath)
     {
         ThrowIfDisposed();
@@ -60,6 +65,7 @@ public sealed class DesktopWallpaperService : IDisposable
         try
         {
             CreateWallpaperWindows();
+            TryCreateD3DRenderer();
 
             var engine = new NativePlaybackEngine();
             engine.FrameReady += Engine_FrameReady;
@@ -97,6 +103,7 @@ public sealed class DesktopWallpaperService : IDisposable
         }
 
         CloseWallpaperWindows();
+        RendererWarning = null;
         ReleasePendingFrame();
     }
 
@@ -177,6 +184,8 @@ public sealed class DesktopWallpaperService : IDisposable
 
         _windows.Clear();
         _sharedBitmap = null;
+        _d3dRenderer?.Dispose();
+        _d3dRenderer = null;
     }
 
     private void Engine_FrameReady(object? sender, NativeFrameEventArgs e)
@@ -247,16 +256,23 @@ public sealed class DesktopWallpaperService : IDisposable
             if (_windows.Count == 0)
                 return;
 
-            var bitmap = EnsureSharedBitmap(frame.Width, frame.Height);
-            foreach (var window in _windows)
-                window.SetFrameSource(bitmap);
+            if (_d3dRenderer is not null)
+            {
+                try
+                {
+                    _d3dRenderer.RenderFrame(frame.Buffer, frame.Width, frame.Height, frame.Stride);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    _d3dRenderer.Dispose();
+                    _d3dRenderer = null;
+                    RendererWarning = $"Direct3D 11 stopped; using WPF fallback ({ex.Message})";
+                    Error?.Invoke(this, new DesktopWallpaperErrorEventArgs(RendererWarning));
+                }
+            }
 
-            bitmap.WritePixels(
-                new Int32Rect(0, 0, frame.Width, frame.Height),
-                frame.Buffer,
-                frame.Stride,
-                0,
-                0);
+            RenderWpfFrame(frame);
         }
         catch (Exception ex)
         {
@@ -269,6 +285,40 @@ public sealed class DesktopWallpaperService : IDisposable
             FrameBufferScaler.Return(frame);
             lock (_frameLock)
                 _renderScheduled = false;
+        }
+    }
+
+    private void RenderWpfFrame(FrameBufferScaler.ScaledFrame frame)
+    {
+        var bitmap = EnsureSharedBitmap(frame.Width, frame.Height);
+        foreach (var window in _windows)
+            window.SetFrameSource(bitmap);
+
+        bitmap.WritePixels(
+            new Int32Rect(0, 0, frame.Width, frame.Height),
+            frame.Buffer,
+            frame.Stride,
+            0,
+            0);
+    }
+
+    private void TryCreateD3DRenderer()
+    {
+        RendererWarning = null;
+        NativeD3DRenderer? renderer = null;
+        try
+        {
+            renderer = new NativeD3DRenderer();
+            foreach (var window in _windows)
+                renderer.AttachWindow(window.Handle, window.MonitorBounds.Width, window.MonitorBounds.Height);
+
+            _d3dRenderer = renderer;
+        }
+        catch (Exception ex)
+        {
+            renderer?.Dispose();
+            _d3dRenderer = null;
+            RendererWarning = $"Direct3D 11 unavailable; using WPF fallback ({ex.Message})";
         }
     }
 
@@ -304,6 +354,7 @@ public sealed class DesktopWallpaperService : IDisposable
         {
             CloseWallpaperWindows();
             CreateWallpaperWindows();
+            TryCreateD3DRenderer();
         }
         catch (Exception ex)
         {

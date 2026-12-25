@@ -11,6 +11,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <algorithm>
+#include <limits>
 #include <mutex>
 #include <new>
 #include <string>
@@ -69,20 +70,19 @@ namespace
         if (width == 0 || height == 0 || width > kMaxFrameDimension || height > kMaxFrameDimension)
             return MF_E_INVALIDMEDIATYPE;
 
+        // Source Reader output types do not consistently expose
+        // MF_MT_DEFAULT_STRIDE for RGB32 (the Windows H.264 decoder is one
+        // common example). RGB32 is four bytes per pixel, so use the
+        // canonical tightly-packed stride when the attribute is absent.
         uint32_t rawStride = 0;
         result = mediaType->GetUINT32(MF_MT_DEFAULT_STRIDE, &rawStride);
-        if (FAILED(result))
+        if (FAILED(result) || rawStride == 0)
         {
-            LONG calculatedStride = 0;
-            result = MFGetStrideForBitmapInfoHeader(MFVideoFormat_RGB32.Data1, width, &calculatedStride);
-            if (FAILED(result) || calculatedStride <= 0)
-                return FAILED(result) ? result : MF_E_INVALIDMEDIATYPE;
+            if (width > (std::numeric_limits<uint32_t>::max() / 4u))
+                return MF_E_INVALIDMEDIATYPE;
 
-            rawStride = static_cast<uint32_t>(calculatedStride);
+            rawStride = width * 4u;
         }
-
-        if (rawStride == 0)
-            return MF_E_INVALIDMEDIATYPE;
 
         stride = rawStride;
         return S_OK;

@@ -31,6 +31,7 @@ public sealed class DesktopWallpaperService : IDisposable
     private bool _disposed;
     private bool _rebuilding;
     private int _displayChangeScheduled;
+    private string _displayLayoutSignature = string.Empty;
     private int _maxRenderWidth = 3840;
     private int _maxRenderHeight = 2160;
 
@@ -114,6 +115,7 @@ public sealed class DesktopWallpaperService : IDisposable
 
         CloseWallpaperWindows();
         RendererWarning = null;
+        _displayLayoutSignature = string.Empty;
         ReleasePendingFrame();
     }
 
@@ -136,6 +138,8 @@ public sealed class DesktopWallpaperService : IDisposable
         Trace($"Screens reported: {screens.Length}");
         if (screens.Length == 0)
             throw new InvalidOperationException("Windows reported no display monitors.");
+
+        _displayLayoutSignature = GetDisplayLayoutSignature(screens);
 
         _maxRenderWidth = screens.Max(static screen => screen.Bounds.Width);
         _maxRenderHeight = screens.Max(static screen => screen.Bounds.Height);
@@ -348,7 +352,11 @@ public sealed class DesktopWallpaperService : IDisposable
 
     private void DisplaySettingsChanged(object? sender, EventArgs e)
     {
-        if (_disposed)
+        if (_disposed || _engine is null || _rebuilding)
+            return;
+
+        var currentSignature = GetDisplayLayoutSignature(System.Windows.Forms.Screen.AllScreens);
+        if (string.Equals(currentSignature, _displayLayoutSignature, StringComparison.Ordinal))
             return;
 
         if (System.Threading.Interlocked.Exchange(ref _displayChangeScheduled, 1) == 1)
@@ -452,6 +460,16 @@ public sealed class DesktopWallpaperService : IDisposable
         {
             // Diagnostics must never interfere with wallpaper playback.
         }
+    }
+
+    private static string GetDisplayLayoutSignature(System.Windows.Forms.Screen[] screens)
+    {
+        return string.Join(
+            "|",
+            screens
+                .OrderBy(static screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase)
+                .Select(static screen =>
+                    $"{screen.DeviceName}:{screen.Bounds.Left},{screen.Bounds.Top},{screen.Bounds.Width},{screen.Bounds.Height}"));
     }
 
 }

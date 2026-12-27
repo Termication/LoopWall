@@ -19,7 +19,6 @@ namespace LoopWall.App.Services;
 /// </summary>
 public sealed class DesktopWallpaperService : IDisposable
 {
-    private static readonly object TraceLock = new();
     private readonly Dispatcher _dispatcher;
     private readonly object _frameLock = new();
     private readonly List<WallpaperWindow> _windows = [];
@@ -53,7 +52,6 @@ public sealed class DesktopWallpaperService : IDisposable
 
     public void Apply(string filePath)
     {
-        Trace($"Apply begin: {filePath}");
         ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
@@ -64,30 +62,22 @@ public sealed class DesktopWallpaperService : IDisposable
             throw new FileNotFoundException("The selected wallpaper video no longer exists.", filePath);
 
         Stop();
-        Trace("Apply stopped any previous wallpaper");
 
         try
         {
             CreateWallpaperWindows();
-            Trace($"Created {_windows.Count} wallpaper window(s)");
             TryCreateD3DRenderer();
-            Trace($"Renderer selected: {RenderingMode}; warning: {RendererWarning ?? "none"}");
 
             var engine = new NativePlaybackEngine();
-            Trace("Native playback engine created");
             engine.FrameReady += Engine_FrameReady;
             engine.Error += Engine_Error;
             engine.SetLooping(true);
             engine.Open(filePath);
-            Trace("Native playback engine opened video");
             engine.Play();
-            Trace("Native playback engine started");
             _engine = engine;
-            Trace("Apply complete");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Trace($"Apply failed: {ex}");
             Stop();
             throw;
         }
@@ -133,9 +123,7 @@ public sealed class DesktopWallpaperService : IDisposable
     private void CreateWallpaperWindows()
     {
         var host = DesktopWindowHost.FindOrCreateWallpaperHost();
-        Trace($"Desktop host: 0x{host.ToInt64():X}");
         var screens = System.Windows.Forms.Screen.AllScreens;
-        Trace($"Screens reported: {screens.Length}");
         if (screens.Length == 0)
             throw new InvalidOperationException("Windows reported no display monitors.");
 
@@ -278,12 +266,10 @@ public sealed class DesktopWallpaperService : IDisposable
                 try
                 {
                     _d3dRenderer.RenderFrame(frame.Buffer, frame.Width, frame.Height, frame.Stride);
-                    Trace($"First Direct3D frame presented: {frame.Width}x{frame.Height}");
                     return;
                 }
                 catch (Exception ex)
                 {
-                    Trace($"Direct3D frame failed: {ex}");
                     _d3dRenderer.Dispose();
                     _d3dRenderer = null;
                     RendererWarning = $"Direct3D 11 stopped; using WPF fallback ({ex.Message})";
@@ -335,7 +321,6 @@ public sealed class DesktopWallpaperService : IDisposable
         }
         catch (Exception ex)
         {
-            Trace($"Direct3D setup failed: {ex}");
             renderer?.Dispose();
             _d3dRenderer = null;
             RendererWarning = $"Direct3D 11 unavailable; using WPF fallback ({ex.Message})";
@@ -344,7 +329,6 @@ public sealed class DesktopWallpaperService : IDisposable
 
     private void Engine_Error(object? sender, NativeEngineErrorEventArgs e)
     {
-        Trace($"Native engine error: {e.Message}");
         BeginInvokeSafe(
             () => Error?.Invoke(this, new DesktopWallpaperErrorEventArgs(e.Message)),
             DispatcherPriority.Normal);
@@ -441,25 +425,6 @@ public sealed class DesktopWallpaperService : IDisposable
     private void ThrowIfDisposed()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-    }
-
-    private static void Trace(string message)
-    {
-        try
-        {
-            var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LoopWall");
-            Directory.CreateDirectory(directory);
-            lock (TraceLock)
-                File.AppendAllText(
-                    Path.Combine(directory, "apply-debug.log"),
-                    $"{DateTime.UtcNow:O} {message}{Environment.NewLine}");
-        }
-        catch
-        {
-            // Diagnostics must never interfere with wallpaper playback.
-        }
     }
 
     private static string GetDisplayLayoutSignature(System.Windows.Forms.Screen[] screens)

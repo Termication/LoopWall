@@ -7,4 +7,7 @@ public sealed class AppSettings
     public bool LoopPreview { get; set; } = true;
     public bool MutePreview { get; set; } = true;
     public int PreviewVolume { get; set; } = 0;
+    public bool PauseWhenFullscreen { get; set; } = true;
+    public bool PauseOnBattery { get; set; } = false;
+    public bool StartWithWindows { get; set; } = false;
 }

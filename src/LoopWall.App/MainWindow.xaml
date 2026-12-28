@@ -174,9 +174,31 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBlock Grid.Row="3" Text="Supported extensions: MP4, WMV, AVI, MOV, MKV, WebM"
-                               Foreground="{StaticResource MutedBrush}" FontSize="10"
-                               TextWrapping="Wrap" Margin="0,12,0,0"/>
+                    <StackPanel Grid.Row="3" Margin="0,12,0,0">
+                        <TextBlock Text="Supported extensions: MP4, WMV, AVI, MOV, MKV, WebM"
+                                   Foreground="{StaticResource MutedBrush}" FontSize="10"
+                                   TextWrapping="Wrap"/>
+                        <TextBlock Text="Automation" Foreground="#E7BC72" FontSize="11"
+                                   FontWeight="SemiBold" Margin="0,12,0,5"/>
+                        <CheckBox x:Name="PauseWhenFullscreenCheckBox"
+                                  Content="Pause for fullscreen apps"
+                                  Checked="AutomationSettingChanged"
+                                  Unchecked="AutomationSettingChanged"
+                                  Foreground="{StaticResource MutedBrush}"
+                                  FontSize="11" Margin="0,0,0,5"/>
+                        <CheckBox x:Name="PauseOnBatteryCheckBox"
+                                  Content="Pause on battery power"
+                                  Checked="AutomationSettingChanged"
+                                  Unchecked="AutomationSettingChanged"
+                                  Foreground="{StaticResource MutedBrush}"
+                                  FontSize="11" Margin="0,0,0,5"/>
+                        <CheckBox x:Name="StartWithWindowsCheckBox"
+                                  Content="Start with Windows"
+                                  Checked="StartupSettingChanged"
+                                  Unchecked="StartupSettingChanged"
+                                  Foreground="{StaticResource MutedBrush}"
+                                  FontSize="11"/>
+                    </StackPanel>
                 </Grid>
             </Border>
         </Grid>

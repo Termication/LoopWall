@@ -28,6 +28,8 @@ public sealed class DesktopWallpaperService : IDisposable
     private WriteableBitmap? _sharedBitmap;
     private bool _renderScheduled;
     private bool _disposed;
+    private bool _automationPaused;
+    private string? _automationPauseReason;
     private bool _rebuilding;
     private int _displayChangeScheduled;
     private string _displayLayoutSignature = string.Empty;
@@ -49,6 +51,10 @@ public sealed class DesktopWallpaperService : IDisposable
     public string RenderingMode => _d3dRenderer is null ? "WPF fallback" : "Direct3D 11";
 
     public string? RendererWarning { get; private set; }
+
+    public bool IsPausedByAutomation => _automationPaused;
+
+    public string? AutomationPauseReason => _automationPauseReason;
 
     public void Apply(string filePath)
     {
@@ -106,7 +112,34 @@ public sealed class DesktopWallpaperService : IDisposable
         CloseWallpaperWindows();
         RendererWarning = null;
         _displayLayoutSignature = string.Empty;
+        _automationPaused = false;
+        _automationPauseReason = null;
         ReleasePendingFrame();
+    }
+
+    public void SetAutomaticPause(bool paused, string? reason)
+    {
+        ThrowIfDisposed();
+
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.Invoke(() => SetAutomaticPause(paused, reason));
+            return;
+        }
+
+        if (_engine is null)
+            return;
+
+        if (_automationPaused == paused && string.Equals(_automationPauseReason, reason, StringComparison.Ordinal))
+            return;
+
+        if (paused)
+            _engine.Pause();
+        else
+            _engine.Play();
+
+        _automationPaused = paused;
+        _automationPauseReason = paused ? reason : null;
     }
 
     public void Dispose()

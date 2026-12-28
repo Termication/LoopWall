@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Forms;
 using System.Windows.Threading;
 
@@ -12,6 +13,7 @@ public sealed class WallpaperAutomationService : IDisposable
 {
     private readonly DesktopWallpaperService _wallpaperService;
     private readonly DispatcherTimer _pollTimer;
+    private readonly Dispatcher _dispatcher;
     private readonly int _ownProcessId = Environment.ProcessId;
     private bool _sessionLocked;
     private bool _pausedByAutomation;
@@ -21,6 +23,7 @@ public sealed class WallpaperAutomationService : IDisposable
     public WallpaperAutomationService(DesktopWallpaperService wallpaperService)
     {
         _wallpaperService = wallpaperService ?? throw new ArgumentNullException(nameof(wallpaperService));
+        _dispatcher = Dispatcher.CurrentDispatcher;
         _pollTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromSeconds(1)
@@ -49,7 +52,14 @@ public sealed class WallpaperAutomationService : IDisposable
 
     public void Refresh()
     {
-        ThrowIfDisposed();
+        if (_disposed)
+            return;
+
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(Refresh, DispatcherPriority.Background);
+            return;
+        }
 
         var reason = GetPauseReason();
         var shouldPause = reason is not null;
@@ -100,12 +110,18 @@ public sealed class WallpaperAutomationService : IDisposable
 
     private void PowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
     {
+        if (_disposed)
+            return;
+
         if (e.Mode is Microsoft.Win32.PowerModes.Suspend or Microsoft.Win32.PowerModes.Resume or Microsoft.Win32.PowerModes.StatusChange)
             Refresh();
     }
 
     private void SessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)
     {
+        if (_disposed)
+            return;
+
         _sessionLocked = e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLock ||
                          (e.Reason != Microsoft.Win32.SessionSwitchReason.SessionUnlock && _sessionLocked);
         if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock)
@@ -167,9 +183,9 @@ public sealed class WallpaperAutomationService : IDisposable
 
     private static string GetWindowClassName(IntPtr window)
     {
-        var buffer = new char[256];
+        var buffer = new StringBuilder(256);
         var length = GetClassName(window, buffer, buffer.Length);
-        return length <= 0 ? string.Empty : new string(buffer, 0, length);
+        return length <= 0 ? string.Empty : buffer.ToString();
     }
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
@@ -186,7 +202,7 @@ public sealed class WallpaperAutomationService : IDisposable
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetClassName(IntPtr window, char[] className, int maxCount);
+    private static extern int GetClassName(IntPtr window, StringBuilder className, int maxCount);
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr window, out WindowRect rectangle);

@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.IO;
 
 namespace LoopWall.App.Services;
 
@@ -29,7 +30,8 @@ public sealed class StartupService
             return;
         }
 
-        var executable = Environment.ProcessPath;
+        var outputExecutable = Path.Combine(AppContext.BaseDirectory, "LoopWall.exe");
+        var executable = File.Exists(outputExecutable) ? outputExecutable : Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(executable))
             throw new InvalidOperationException("Could not determine the LoopWall executable path.");
 

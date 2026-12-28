@@ -14,21 +14,35 @@ public partial class MainWindow : Window
     private readonly SettingsService _settingsService = new();
     private readonly VideoLibraryService _libraryService = new();
     private readonly DesktopWallpaperService _wallpaperService = new();
+    private readonly WallpaperAutomationService _automationService;
+    private readonly StartupService _startupService = new();
     private AppSettings _settings = new();
     private bool _isPlaying;
+    private bool _loadingAutomationSettings;
 
     public MainWindow()
     {
         InitializeComponent();
         VideoList.ItemsSource = _videos;
+        _automationService = new WallpaperAutomationService(_wallpaperService);
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
         _wallpaperService.Error += WallpaperService_Error;
+        _automationService.StateChanged += AutomationService_StateChanged;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _settings = await _settingsService.LoadAsync();
+
+        _loadingAutomationSettings = true;
+        PauseWhenFullscreenCheckBox.IsChecked = _settings.PauseWhenFullscreen;
+        PauseOnBatteryCheckBox.IsChecked = _settings.PauseOnBattery;
+        _settings.StartWithWindows = _settings.StartWithWindows || _startupService.IsEnabled;
+        StartWithWindowsCheckBox.IsChecked = _settings.StartWithWindows;
+        _loadingAutomationSettings = false;
+        ConfigureAutomation();
+        _automationService.Start();
 
         foreach (var video in _libraryService.CreateEntries(_settings.VideoPaths))
             _videos.Add(video);
@@ -59,6 +73,8 @@ public partial class MainWindow : Window
 
         VideoPreview.Stop();
         VideoPreview.Source = null;
+        _automationService.StateChanged -= AutomationService_StateChanged;
+        _automationService.Dispose();
         _wallpaperService.Error -= WallpaperService_Error;
         _wallpaperService.Dispose();
     }
@@ -225,6 +241,7 @@ public partial class MainWindow : Window
             ApplyWallpaperButton.IsEnabled = true;
             StatusText.Text = _wallpaperService.RendererWarning
                 ?? $"Wallpaper attached behind desktop icons using {_wallpaperService.RenderingMode}";
+            _automationService.Refresh();
         }
         catch (Exception ex)
         {
@@ -240,6 +257,7 @@ public partial class MainWindow : Window
     private void StopWallpaperButton_Click(object sender, RoutedEventArgs e)
     {
         _wallpaperService.Stop();
+        _automationService.Refresh();
         SetWallpaperMode("Preview mode", active: false);
         StopWallpaperButton.IsEnabled = false;
         StatusText.Text = "Desktop wallpaper stopped";
@@ -256,6 +274,75 @@ public partial class MainWindow : Window
         SetWallpaperMode("Wallpaper engine error", active: false, error: true);
         StopWallpaperButton.IsEnabled = _wallpaperService.IsRunning;
         StatusText.Text = e.Message;
+    }
+
+    private void AutomationService_StateChanged(object? sender, WallpaperAutomationStateChangedEventArgs e)
+    {
+        if (!_wallpaperService.IsRunning)
+            return;
+
+        if (e.IsPaused)
+        {
+            StatusText.Text = e.Reason ?? "Wallpaper paused by automation";
+            return;
+        }
+
+        StatusText.Text = _wallpaperService.RendererWarning
+            ?? $"Wallpaper attached behind desktop icons using {_wallpaperService.RenderingMode}";
+    }
+
+    private async void AutomationSettingChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingAutomationSettings)
+            return;
+
+        _settings.PauseWhenFullscreen = PauseWhenFullscreenCheckBox.IsChecked == true;
+        _settings.PauseOnBattery = PauseOnBatteryCheckBox.IsChecked == true;
+        ConfigureAutomation();
+        _automationService.Refresh();
+        await SaveSettingsQuietlyAsync();
+    }
+
+    private async void StartupSettingChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingAutomationSettings)
+            return;
+
+        var enabled = StartWithWindowsCheckBox.IsChecked == true;
+        try
+        {
+            _startupService.SetEnabled(enabled);
+            _settings.StartWithWindows = enabled;
+            StatusText.Text = enabled ? "LoopWall will start with Windows" : "LoopWall startup disabled";
+            await SaveSettingsQuietlyAsync();
+        }
+        catch (Exception ex)
+        {
+            _loadingAutomationSettings = true;
+            StartWithWindowsCheckBox.IsChecked = _startupService.IsEnabled;
+            _loadingAutomationSettings = false;
+            StatusText.Text = $"Could not update startup: {ex.Message}";
+        }
+    }
+
+    private void ConfigureAutomation()
+    {
+        _automationService.PauseWhenFullscreen = _settings.PauseWhenFullscreen;
+        _automationService.PauseOnBattery = _settings.PauseOnBattery;
+    }
+
+    private async Task SaveSettingsQuietlyAsync()
+    {
+        try
+        {
+            _settings.VideoPaths = _videos.Select(v => v.FullPath).ToList();
+            _settings.LastSelectedVideo = (VideoList.SelectedItem as WallpaperVideo)?.FullPath;
+            await _settingsService.SaveAsync(_settings);
+        }
+        catch
+        {
+            // Automation settings should not interrupt wallpaper playback.
+        }
     }
 
     private void UpdateLibraryCount()

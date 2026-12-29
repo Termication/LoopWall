@@ -8,9 +8,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LoopWall.App</RootNamespace>
     <AssemblyName>LoopWall</AssemblyName>
+    <Version>0.7.0</Version>
+    <AssemblyVersion>0.7.0.0</AssemblyVersion>
+    <FileVersion>0.7.0.0</FileVersion>
+    <InformationalVersion>0.7.0-product-polish</InformationalVersion>
+    <Deterministic>true</Deterministic>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <PlatformTarget>x64</PlatformTarget>
     <Platforms>AnyCPU;x64</Platforms>
     <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <NativeEngineSourceDirectory>$(MSBuildProjectDirectory)\..\..\native\LoopWall.Engine</NativeEngineSourceDirectory>
     <MinGwBinDirectory>C:\ProgramData\mingw64\mingw64\bin</MinGwBinDirectory>
     <MinGwMakeProgram>$(MinGwBinDirectory)\mingw32-make.exe</MinGwMakeProgram>
@@ -38,8 +45,18 @@
     <NativeRuntimeDll Include="$(MinGwBinDirectory)\libwinpthread-1.dll" Condition="Exists('$(MinGwBinDirectory)\libwinpthread-1.dll')" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Assets\loopwall-logo.png" />
+  </ItemGroup>
+
   <Target Name="CopyNativeRuntimeDependencies" AfterTargets="BuildNativeEngine"
           Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipNativeEngineBuild)' != 'true'">
     <Copy SourceFiles="@(NativeRuntimeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyNativeEngineToPublishDirectory" AfterTargets="Publish"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipNativeEngineBuild)' != 'true'">
+    <Copy SourceFiles="$(NativeEngineDll)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(NativeRuntimeDll)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

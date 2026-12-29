@@ -1,7 +1,7 @@
 <Window x:Class="LoopWall.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="LoopWall" Height="790" Width="1240"
+        Title="LoopWall" Icon="/LoopWall;component/Assets/loopwall-logo.png" Height="790" Width="1240"
         MinHeight="650" MinWidth="980"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}"
@@ -20,9 +20,10 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal">
-                <Border Width="42" Height="42" CornerRadius="12" Background="#3478F6" VerticalAlignment="Center">
-                    <TextBlock Text="▶" FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"
-                               VerticalAlignment="Center" Foreground="White"/>
+                <Border Width="42" Height="42" CornerRadius="12" Background="#111A2D" VerticalAlignment="Center">
+                    <Image Source="/LoopWall;component/Assets/loopwall-logo.png"
+                           Width="34" Height="34" Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
                 <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="LoopWall" FontSize="24" FontWeight="Bold"/>
@@ -112,7 +113,7 @@
                                     ToolTip="Remove the wallpaper surfaces and return to preview mode"/>
                         </WrapPanel>
                     </Grid>
-                    <TextBlock Grid.Row="3" Text="Phase 4 renders the wallpaper through Direct3D 11 when available, with a WPF fallback."
+                    <TextBlock Grid.Row="3" Text="Direct3D 11 rendering is used when available, with a WPF fallback."
                                Foreground="#E7BC72" FontSize="11" Margin="0,15,0,0" TextWrapping="Wrap"/>
                 </Grid>
             </Border>
@@ -205,7 +206,7 @@
 
         <!-- Footer -->
         <DockPanel Grid.Row="2" Margin="0,18,0,0">
-            <TextBlock Text="LOOPWALL  •  PHASE 4" Foreground="#65748A" FontSize="10"
+            <TextBlock Text="LOOPWALL  •  DESKTOP MOTION" Foreground="#65748A" FontSize="10"
                        FontWeight="Bold" VerticalAlignment="Center"/>
             <TextBlock x:Name="StatusText" Text="Ready" Foreground="{StaticResource MutedBrush}"
                        FontSize="11" DockPanel.Dock="Right" HorizontalAlignment="Right"/>

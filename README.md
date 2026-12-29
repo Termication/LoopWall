@@ -5,7 +5,7 @@ LoopWall is a Windows animated-wallpaper application. The project uses a WPF fro
 ---------------------------
 
 
-## Current status — Phase 5 automation and power management
+## Current status — Phase 7 product polish
 
 Included:
 - WPF desktop application shell
@@ -33,12 +33,19 @@ Included:
 - Suspend/resume and Windows lock/unlock awareness
 - Per-user Start with Windows registration
 - Persisted Phase 5 automation settings in the existing JSON settings file
+- Deterministic 0.6.0 version metadata and Windows application manifest
+- Per-monitor DPI and long-path awareness in the application manifest
+- Repeatable x64 publish profile and ZIP packaging script
+- Release verification checklist and package-content validation
+- Branded LoopWall logo asset used in the main window and title bar
+- User-facing UI no longer exposes internal phase labels
+- Product-polish release metadata at version 0.7.0
 
 Phase 5 automation options are available in the Video library panel. Fullscreen detection treats a visible non-LoopWall window covering a monitor's full physical bounds as fullscreen; normal maximized windows that leave the taskbar visible do not trigger it.
 
 The original WPF `MediaElement` preview remains unchanged and separate from the native diagnostic preview. Phase 4 uses the native Direct3D 11 renderer for the desktop wallpaper when available; WPF `WriteableBitmap` remains an automatic compatibility fallback. Phase 5 automation pauses only the wallpaper decoder; it does not pause the main-window preview.
 
-The native engine requests Media Foundation video processing and hardware transforms where Windows can use them, then requests `RGB32` frames for the WPF diagnostic and Direct3D wallpaper surfaces. That request is only a preference: this project does not detect or prove NVIDIA, AMD or Intel hardware decoding. Windows selects the actual source handler and decoder. See [Phase 2 verification](docs/PHASE2-VERIFICATION.md), [Phase 3 verification](docs/PHASE3-VERIFICATION.md), [Phase 4 verification](docs/PHASE4-VERIFICATION.md), and [Phase 5 verification](docs/PHASE5-VERIFICATION.md) for supported test expectations and manual checks.
+The native engine requests Media Foundation video processing and hardware transforms where Windows can use them, then requests `RGB32` frames for the WPF diagnostic and Direct3D wallpaper surfaces. That request is only a preference: this project does not detect or prove NVIDIA, AMD or Intel hardware decoding. Windows selects the actual source handler and decoder. See [Phase 2 verification](docs/PHASE2-VERIFICATION.md), [Phase 3 verification](docs/PHASE3-VERIFICATION.md), [Phase 4 verification](docs/PHASE4-VERIFICATION.md), [Phase 5 verification](docs/PHASE5-VERIFICATION.md), and [Phase 6 verification](docs/PHASE6-VERIFICATION.md) for supported test expectations and manual checks.
 
 ## Requirements
 
@@ -91,8 +98,11 @@ When enabled, **Start with Windows** writes a per-user entry under `HKCU\Softwar
 LoopWall/
 ├── LoopWall.sln
 ├── README.md
+├── scripts/
+│   └── Publish-LoopWall.ps1
 ├── src/
 │   └── LoopWall.App/
+│       ├── app.manifest
 │       ├── App.xaml
 │       ├── MainWindow.xaml
 │       ├── MainWindow.xaml.cs
@@ -109,6 +119,8 @@ LoopWall/
 │       │   ├── StartupService.cs
 │       │   ├── FrameBufferScaler.cs
 │       │   └── NativeD3DRenderer.cs
+│       ├── Properties/
+│       │   └── PublishProfiles/WinX64.pubxml
 │       └── Views/
 │           ├── NativeEngineTestWindow.xaml
 │           ├── NativeEngineTestWindow.xaml.cs
@@ -124,7 +136,10 @@ LoopWall/
 │           └── Engine.cpp
 └── docs/
     ├── PHASE2-VERIFICATION.md
-    └── PHASE3-VERIFICATION.md
+    ├── PHASE3-VERIFICATION.md
+    ├── PHASE4-VERIFICATION.md
+    ├── PHASE5-VERIFICATION.md
+    └── PHASE6-VERIFICATION.md
 ```
 
 ## Settings and library
@@ -142,6 +157,7 @@ The app stores file paths, not copies of the video files. If a video is moved or
 1. Phase 1: WPF application foundation and local preview.
 2. Phase 2: Native Media Foundation playback engine and diagnostic preview.
 3. Phase 3: Windows desktop attachment and multi-monitor support — complete baseline.
-4. Phase 4: Direct3D 11 rendering and resource policies — current.
+4. Phase 4: Direct3D 11 rendering and resource policies — complete baseline.
 5. Phase 5: Startup, power management and fullscreen-aware pause — implemented baseline.
-6. Phase 6: Packaging, testing and release hardening.
+6. Phase 6: Packaging, testing and release hardening — implemented baseline.
+7. Phase 7: Product polish and release-candidate branding — in progress; the first pass is implemented and verified.

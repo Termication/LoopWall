@@ -235,6 +235,14 @@ public partial class MainWindow : Window
 
         try
         {
+            // The wallpaper engine becomes the only active playback path.
+            // Leaving the WPF preview running would keep a second media graph
+            // alive and can make the machine do unnecessary work before sleep.
+            VideoPreview.Stop();
+            _isPlaying = false;
+            PreviewStateText.Text = "STOPPED";
+            PlayPauseButton.Content = "Play";
+
             _wallpaperService.Apply(selected.FullPath);
             SetWallpaperMode($"Wallpaper active ({_wallpaperService.MonitorCount} monitor{(_wallpaperService.MonitorCount == 1 ? "" : "s")})", active: true);
             StopWallpaperButton.IsEnabled = true;

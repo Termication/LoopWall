@@ -40,10 +40,11 @@ Included:
 - Branded LoopWall logo asset used in the main window and title bar
 - User-facing UI no longer exposes internal phase labels
 - Product-polish release metadata at version 0.7.0
+- Suspend-aware playback pause so the decoder and render pipeline are quiescent before Windows sleeps
 
 Phase 5 automation options are available in the Video library panel. Fullscreen detection treats a visible non-LoopWall window covering a monitor's full physical bounds as fullscreen; normal maximized windows that leave the taskbar visible do not trigger it.
 
-The original WPF `MediaElement` preview remains unchanged and separate from the native diagnostic preview. Phase 4 uses the native Direct3D 11 renderer for the desktop wallpaper when available; WPF `WriteableBitmap` remains an automatic compatibility fallback. Phase 5 automation pauses only the wallpaper decoder; it does not pause the main-window preview.
+The original WPF `MediaElement` preview remains unchanged and separate from the native diagnostic preview. Applying a wallpaper stops that preview so only one media graph remains active. Phase 4 uses the native Direct3D 11 renderer for the desktop wallpaper when available; WPF `WriteableBitmap` remains an automatic compatibility fallback. Phase 5 automation pauses only the wallpaper decoder; it does not pause the main-window preview while the user is previewing a clip. When Windows reports that it is entering suspend, LoopWall pauses the wallpaper decoder synchronously and does not request an execution-state override, so the configured sleep timer remains authoritative.
 
 The native engine requests Media Foundation video processing and hardware transforms where Windows can use them, then requests `RGB32` frames for the WPF diagnostic and Direct3D wallpaper surfaces. That request is only a preference: this project does not detect or prove NVIDIA, AMD or Intel hardware decoding. Windows selects the actual source handler and decoder. See [Phase 2 verification](docs/PHASE2-VERIFICATION.md), [Phase 3 verification](docs/PHASE3-VERIFICATION.md), [Phase 4 verification](docs/PHASE4-VERIFICATION.md), [Phase 5 verification](docs/PHASE5-VERIFICATION.md), and [Phase 6 verification](docs/PHASE6-VERIFICATION.md) for supported test expectations and manual checks.
 

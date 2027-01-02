@@ -113,8 +113,59 @@ public sealed class WallpaperAutomationService : IDisposable
         if (_disposed)
             return;
 
-        if (e.Mode is Microsoft.Win32.PowerModes.Suspend or Microsoft.Win32.PowerModes.Resume or Microsoft.Win32.PowerModes.StatusChange)
-            Refresh();
+        switch (e.Mode)
+        {
+            case Microsoft.Win32.PowerModes.Suspend:
+                // Stop feeding frames before Windows enters sleep. LoopWall does
+                // not request an execution-state override, and this explicit
+                // pause releases the decoder/render pipeline at the suspend
+                // boundary so wallpaper playback never becomes a reason to
+                // delay the user's configured sleep timer.
+                PauseForSystemSuspend();
+                break;
+
+            case Microsoft.Win32.PowerModes.Resume:
+                // Re-evaluate lock, battery and fullscreen policy after resume.
+                // Refresh resumes only when none of those policies still asks
+                // for a pause.
+                Refresh();
+                break;
+
+            case Microsoft.Win32.PowerModes.StatusChange:
+                Refresh();
+                break;
+        }
+    }
+
+    private void PauseForSystemSuspend()
+    {
+        if (_disposed)
+            return;
+
+        void PauseOnDispatcher()
+        {
+            if (_disposed || !_wallpaperService.IsRunning)
+                return;
+
+            try
+            {
+                _wallpaperService.SetAutomaticPause(true, "Paused while Windows is entering sleep");
+                _pausedByAutomation = true;
+                _pauseReason = "Paused while Windows is entering sleep";
+                StateChanged?.Invoke(this, new WallpaperAutomationStateChangedEventArgs(true, _pauseReason));
+            }
+            catch (Exception ex)
+            {
+                StateChanged?.Invoke(this, new WallpaperAutomationStateChangedEventArgs(
+                    false,
+                    $"Could not pause wallpaper before sleep: {ex.Message}"));
+            }
+        }
+
+        if (_dispatcher.CheckAccess())
+            PauseOnDispatcher();
+        else
+            _dispatcher.Invoke(PauseOnDispatcher);
     }
 
     private void SessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)

@@ -9,6 +9,8 @@ Phase 7 begins the release-candidate polish pass. The first deliverable is a con
 - Applied the same logo to the main window icon.
 - Removed internal phase wording from the main application interface.
 - Bumped product metadata to `0.7.0-product-polish`.
+- Pauses the wallpaper decoder when Windows reports that it is entering suspend.
+- Stops the WPF preview when a wallpaper is applied so a second media graph is not left running.
 
 ## Verification
 
@@ -25,6 +27,7 @@ Expected results:
 - The publish script reports `Publish verification passed.`
 - `LoopWall.exe` starts from `artifacts\LoopWall-win-x64-release`.
 - The main window shows the branded logo and no `PHASE n` label.
+- Resume re-evaluates fullscreen, lock, and battery policies after a suspend event.
 
 ## Next work
 
